@@ -145,7 +145,8 @@ def llm_judge(
 
 _STOPWORDS = {
     "a", "an", "the", "of", "and", "or", "to", "in", "on", "for", "is", "are", "was", "were",
-    "it", "its", "by", "with", "as", "at", "that", "this", "be", "from",
+    "it", "its", "by", "with", "as", "at", "that", "this", "be", "from", "about", "around",
+    "approximately", "roughly", "there", "has", "have", "been", "into", "than", "which", "who", "what",
 }
 _PUNCT = str.maketrans({c: " " for c in string.punctuation})
 
@@ -170,42 +171,43 @@ def _mentions(answer_norm: str, answer_words: set[str], phrase: str, min_overlap
     return sum(w in answer_words for w in words) / len(words) >= min_overlap
 
 
-def exact_match(item: dict, actual: str, *, min_overlap: float = 0.8, **_) -> dict:
-    """Keyword check, no API calls.
+def exact_match(item: dict, actual: str, *, min_overlap: float = 0.6, **_) -> dict:
+    """Cheap code-only check, no API calls. Rough by design: the LLM judge is the main scorer.
 
-    Each required fact (the item's `must_include`, or its `expected` answer when
-    there is no rubric) must appear in the answer, either verbatim after
-    normalisation or with at least `min_overlap` of its content words present.
-    Any `must_not_say` phrase that appears verbatim fails the item.
+    - Items that should be declined (`answerable: false`): pass if the answer declines
+      (checks.detect_refusal).
+    - Items with `format_rules`: pass if every rule holds (checks.check_format).
+    - Otherwise each required fact (`must_include`, or `expected` without a rubric) must
+      appear verbatim after normalisation, or with at least `min_overlap` of its content
+      words present. `must_not_say` is not checked here: those claims are judged by
+      meaning, and a correct answer may quote one while denying it.
     """
+    from checks import check_format, detect_refusal  # local: checks is optional for scorers
+
+    if item.get("answerable") is False:
+        passed = detect_refusal(actual)
+        return {"method": "exact_match", "score": int(passed), "max_score": 1, "passed": passed,
+                "reason": "declines as expected" if passed else "should have declined"}
+
+    if item.get("format_rules"):
+        results = check_format(actual, item["format_rules"])
+        broken = [k for k, ok in results.items() if not ok]
+        return {"method": "exact_match", "score": len(results) - len(broken), "max_score": len(results),
+                "passed": not broken,
+                "reason": "all format rules met" if not broken else "broken rules: " + ", ".join(broken)}
+
     facts = item.get("must_include") or [item["expected"]]
     answer_norm = _normalize(actual)
     answer_words = set(answer_norm.split())
-
     found = [f for f in facts if _mentions(answer_norm, answer_words, f, min_overlap)]
     missing = [f for f in facts if f not in found]
-    forbidden = [
-        p for p in item.get("must_not_say", [])
-        if _normalize(p) and f" {_normalize(p)} " in f" {answer_norm} "
-    ]
-    passed = not missing and not forbidden
-
-    if passed:
-        reason = f"all {len(facts)} required fact(s) present"
-    else:
-        bits = []
-        if missing:
-            bits.append("missing: " + "; ".join(missing))
-        if forbidden:
-            bits.append("said: " + "; ".join(forbidden))
-        reason = " | ".join(bits)
-
     return {
         "method": "exact_match",
         "score": len(found),
         "max_score": len(facts),
-        "passed": passed,
-        "reason": reason,
+        "passed": not missing,
+        "reason": f"all {len(facts)} required fact(s) present" if not missing
+        else "missing: " + "; ".join(missing),
     }
 
 

@@ -40,6 +40,12 @@ class TestRegistry(unittest.TestCase):
             self.assertEqual(sorted(out.values()), sorted(source.values()))
             self.assertTrue(all(out[k] != source[k] for k in source))
 
+    def test_shuffled_keeps_refusals_off_declined_items(self):
+        source = {"a": "A", "b": "B", "c": "C", "u1": "I don't know", "u2": "I don't know"}
+        out = systems.shuffled_answers(source, declined_ids={"u1", "u2"})
+        self.assertNotIn("I don't know", [out["u1"], out["u2"]])
+        self.assertTrue(all(out[k] != source[k] for k in "abc"))
+
     def test_run_order_puts_source_first(self):
         chosen = run_experiments.select(["shuffled"], None)
         self.assertEqual([s.id for s in chosen], [systems.REFERENCE, "shuffled"])

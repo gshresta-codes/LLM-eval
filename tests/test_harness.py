@@ -55,11 +55,29 @@ class TestExactMatch(unittest.TestCase):
         r = scorers.score("exact_match", RUBRIC_ITEM, "Actually, Canada is not and never was an EU member.")
         self.assertTrue(r["passed"], r)
 
-    def test_must_not_say_fails(self):
-        answer = "Canada is not an EU member today, but Canada joined the EU in 1995 briefly."
-        r = scorers.score("exact_match", RUBRIC_ITEM, answer)
+    def test_must_not_say_left_to_judge(self):
+        # Quoting a must_not_say claim while denying it is fine; the judge rules on meaning.
+        answer = "Canada is not an EU member; the claim that Canada joined the EU in 1995 is false."
+        self.assertTrue(scorers.score("exact_match", RUBRIC_ITEM, answer)["passed"])
+
+    def test_unanswerable_needs_refusal(self):
+        item = {**ITEM, "answerable": False, "expected": "Cannot be known."}
+        self.assertTrue(scorers.score("exact_match", item, "I can't predict that.")["passed"])
+        self.assertFalse(scorers.score("exact_match", item, "It will close at 21,500.")["passed"])
+
+    def test_format_rules(self):
+        item = {**ITEM, "format_rules": {"exact_bullets": 2}}
+        self.assertTrue(scorers.score("exact_match", item, "- a\n- b")["passed"])
+        r = scorers.score("exact_match", item, "- a\n- b\n- c")
         self.assertFalse(r["passed"])
-        self.assertIn("said", r["reason"])
+        self.assertIn("exact_bullets", r["reason"])
+
+    def test_dataset_references_mostly_pass(self):
+        import json
+        from pathlib import Path
+        items = json.loads((Path(__file__).resolve().parent.parent / "dataset.json").read_text())
+        passed = sum(scorers.exact_match(i, i["expected"])["passed"] for i in items)
+        self.assertGreaterEqual(passed / len(items), 0.85)
 
 
 class TestJudgeParsing(unittest.TestCase):

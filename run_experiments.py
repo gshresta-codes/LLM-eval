@@ -83,6 +83,7 @@ def run_experiment(args: argparse.Namespace, *, quiet: bool = True) -> dict:
     if not items:
         raise SystemExit("No items matched --split / --slices.")
     item_ids = [i["id"] for i in items]
+    declined = {i["id"] for i in items if i.get("answerable") is False}
     estimate = estimate_calls(chosen, len(items), args.runs, args.scorer)
 
     out_dir = Path(args.out_dir) / args.name
@@ -119,7 +120,8 @@ def run_experiment(args: argparse.Namespace, *, quiet: bool = True) -> dict:
                 if system.kind == "floor":
                     fixed = sysreg.floor_answers(item_ids)
                 elif system.kind == "shuffled":
-                    fixed = sysreg.shuffled_answers(answers_by_system[system.source], seed=run_index)
+                    fixed = sysreg.shuffled_answers(answers_by_system[system.source], seed=run_index,
+                                                    declined_ids=declined)
                 result = eval_runner.run_eval(cfg, quiet=quiet, answers=fixed)
                 passed = sum(r["score_result"]["passed"] for r in result["results"])
                 print(f"  [run {run_index}] {system.id}: {passed}/{result['total']} passed")

@@ -194,14 +194,20 @@ def run_checks(item: dict, answer: str | None) -> dict:
 
     Returns {"concise": bool, "refusal": bool} plus, only when the item has
     "format_rules", "format": {rule: bool} and "format_ok": all rules passed.
-    A missing answer (None, e.g. model error) is treated as the empty string.
+    A missing answer (None, e.g. a model error) fails every check: it is not concise,
+    not a refusal, and breaks every format rule.
     """
-    answer = answer or ""
+    rules = item.get("format_rules")
+    if answer is None:
+        out = {"concise": False, "refusal": False}
+        if rules:
+            out["format"] = {k: False for k in rules}
+            out["format_ok"] = False
+        return out
     out = {
         "concise": is_concise(answer, item.get("expected")),
         "refusal": detect_refusal(answer),
     }
-    rules = item.get("format_rules")
     if rules:
         fmt = check_format(answer, rules)
         out["format"] = fmt

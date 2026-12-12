@@ -133,8 +133,8 @@ class TestRunChecks(unittest.TestCase):
 
     def test_none_answer(self):
         out = c.run_checks({"expected": "x", "format_rules": {"max_words": 3}}, None)
-        self.assertEqual(out, {"concise": True, "refusal": False,
-                               "format": {"max_words": True}, "format_ok": True})
+        self.assertEqual(out, {"concise": False, "refusal": False,
+                               "format": {"max_words": False}, "format_ok": False})
 
 
 if __name__ == "__main__":

@@ -1,0 +1,91 @@
+"""The systems compared in the experiments, from a near-0% floor to the strongest model.
+
+Model ids come from Groq's model list (console.groq.com/docs/models); check it before a
+full run, since models get deprecated.
+"""
+
+from __future__ import annotations
+
+import random
+from dataclasses import dataclass, field
+
+REFERENCE = "llama70b-default"
+FLOOR_ANSWER = "I don't know."
+
+
+@dataclass(frozen=True)
+class System:
+    id: str
+    role: str
+    kind: str = "model"            # "model" | "floor" | "shuffled"
+    model: str | None = None
+    prompt: str = "default"
+    few_shot: bool = False
+    source: str | None = None      # shuffled: which system's answers to shuffle
+    overrides: dict = field(default_factory=dict)  # extra RunConfig fields (ablations)
+
+
+SYSTEMS: list[System] = [
+    System("floor-idk", "Floor: always answers \"I don't know\"; should pass only unanswerable items",
+           kind="floor"),
+    System("shuffled", "Floor: real reference answers matched to the wrong questions",
+           kind="shuffled", source=REFERENCE),
+    System("llama8b-minimal", "Cheap small model, minimal prompt",
+           model="llama-3.1-8b-instant", prompt="minimal"),
+    System("gptoss20b", "Different family, mid size", model="openai/gpt-oss-20b"),
+    System(REFERENCE, "Today's system, the reference", model="llama-3.3-70b-versatile"),
+    System("gptoss120b", "Strongest available ceiling", model="openai/gpt-oss-120b"),
+    System("llama70b-cautious", "Prompt variant: say I don't know, check premises",
+           model="llama-3.3-70b-versatile", prompt="cautious"),
+    System("llama8b-cautious-fewshot", "Can prompting close the size gap?",
+           model="llama-3.1-8b-instant", prompt="cautious", few_shot=True),
+]
+
+# Ablations run on the reference system. The judge swap and the pass-threshold sweep
+# need no new answers: the judge swap re-scores cached answers, and the threshold
+# sweep is computed from saved 1-5 scores.
+ABLATIONS: list[System] = [
+    System("abl-temp0.7", "Temperature 0.7 (compare spread over 3 runs with temperature 0)",
+           model="llama-3.3-70b-versatile", overrides={"temperature": 0.7}),
+    System("abl-max128", "Max tokens 128: does truncation hurt explanation slices?",
+           model="llama-3.3-70b-versatile", overrides={"max_tokens": 128}),
+    System("abl-no-prompt", "System prompt removed: what does the prompt buy?",
+           model="llama-3.3-70b-versatile", prompt="none"),
+    System("abl-judge-swap", "Same answers re-scored by a cross-family judge",
+           model="llama-3.3-70b-versatile", overrides={"judge_model": "openai/gpt-oss-120b"}),
+]
+
+BY_ID = {s.id: s for s in SYSTEMS + ABLATIONS}
+
+
+def get_system(system_id: str) -> System:
+    if system_id not in BY_ID:
+        raise ValueError(f"Unknown system '{system_id}'. Choose from: {sorted(BY_ID)}")
+    return BY_ID[system_id]
+
+
+def floor_answers(item_ids: list[str]) -> dict[str, str]:
+    return {i: FLOOR_ANSWER for i in item_ids}
+
+
+def shuffled_answers(source: dict[str, str], seed: int = 0) -> dict[str, str]:
+    """Give every item another item's answer (a derangement: nobody keeps their own)."""
+    ids = sorted(source)
+    if len(ids) < 2:
+        raise ValueError("need at least 2 answers to shuffle")
+    order = ids[:]
+    random.Random(seed).shuffle(order)
+    # Pair each id with the next one in the shuffled cycle: no fixed points.
+    return {order[i]: source[order[(i + 1) % len(order)]] for i in range(len(order))}
+
+
+def run_order(systems: list[System]) -> list[System]:
+    """Put each shuffled system after the system whose answers it needs."""
+    ids = [s.id for s in systems]
+    ordered = [s for s in systems if s.kind != "shuffled"]
+    for s in systems:
+        if s.kind == "shuffled":
+            if s.source not in ids:
+                raise ValueError(f"'{s.id}' needs '{s.source}' in the same experiment")
+            ordered.append(s)
+    return ordered

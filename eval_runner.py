@@ -27,8 +27,8 @@ from pathlib import Path
 
 import config
 import scorers
-from llm_client import AnswerCache, chat
-from prompts import get_prompt
+from llm_client import AnswerCache, ChatResult, chat
+from prompts import FEW_SHOT, get_prompt
 from report import print_report
 
 
@@ -52,6 +52,7 @@ class RunConfig:
     run_name: str | None = None
     run_index: int = 0
     use_cache: bool = True
+    few_shot: bool = False
     out: str = config.RESULTS_PATH
     extra: dict = field(default_factory=dict)
 
@@ -76,8 +77,8 @@ def load_dataset(
     return data
 
 
-def build_messages(item: dict, system_prompt: str | None) -> list[dict]:
-    """System prompt (if any) + the question, with the item's document when it has one."""
+def build_messages(item: dict, system_prompt: str | None, few_shot: bool = False) -> list[dict]:
+    """System prompt (if any), optional few-shot turns, then the question (with its document)."""
     if item.get("context"):
         user = f"Document:\n{item['context']}\n\nQuestion: {item['input']}"
     else:
@@ -85,6 +86,8 @@ def build_messages(item: dict, system_prompt: str | None) -> list[dict]:
     messages = []
     if system_prompt:
         messages.append({"role": "system", "content": system_prompt})
+    if few_shot:
+        messages.extend(FEW_SHOT)
     messages.append({"role": "user", "content": user})
     return messages
 
@@ -120,8 +123,12 @@ def default_run_name(cfg: RunConfig) -> str:
     return f"{cfg.model.split('/')[-1]}__{cfg.prompt_name}__t{cfg.temperature:g}"
 
 
-def run_eval(cfg: RunConfig, *, quiet: bool = False) -> dict | None:
-    """Answer and score every selected item; write and return the result file."""
+def run_eval(cfg: RunConfig, *, quiet: bool = False, answers: dict[str, str] | None = None) -> dict | None:
+    """Answer and score every selected item; write and return the result file.
+
+    `answers` (id -> text) supplies fixed answers instead of calling the model; the
+    floor and shuffled baselines use it. Items missing from it are recorded as errors.
+    """
     say = (lambda *a, **k: None) if quiet else print
     dataset = load_dataset(cfg.dataset, cfg.tags, cfg.ids, split=cfg.split, slices=cfg.slices)
     if not dataset:
@@ -156,9 +163,14 @@ def run_eval(cfg: RunConfig, *, quiet: bool = False) -> dict | None:
         }
 
         try:
-            reply = chat(cfg.model, build_messages(item, system_prompt),
-                         temperature=cfg.temperature, max_tokens=cfg.max_tokens,
-                         cache=cache, cache_salt=f"run{cfg.run_index}")
+            if answers is not None:
+                if qid not in answers:
+                    raise KeyError(f"no fixed answer for {qid}")
+                reply = ChatResult(text=answers[qid], latency_ms=None)
+            else:
+                reply = chat(cfg.model, build_messages(item, system_prompt, cfg.few_shot),
+                             temperature=cfg.temperature, max_tokens=cfg.max_tokens,
+                             cache=cache, cache_salt=f"run{cfg.run_index}")
         except Exception as e:  # noqa: BLE001 - record and keep going
             say(f"  x Model error: {e}")
             results.append({**row, "actual": None, "latency_ms": None, "tokens": None,
@@ -167,7 +179,7 @@ def run_eval(cfg: RunConfig, *, quiet: bool = False) -> dict | None:
             continue
 
         actual = reply.text
-        tag = "cached" if reply.cached else f"{reply.latency_ms}ms"
+        tag = "cached" if reply.cached else ("fixed" if answers is not None else f"{reply.latency_ms}ms")
         say(f"  -> Response ({tag}): {actual[:80]}{'...' if len(actual) > 80 else ''}")
 
         try:
@@ -234,6 +246,7 @@ def parse_args(argv: list[str] | None = None) -> RunConfig:
     p.add_argument("--run-name", help="Label saved with the results (default: model__prompt__tT)")
     p.add_argument("--run-index", type=int, default=0,
                    help="Repeat number; different indexes are cached separately")
+    p.add_argument("--few-shot", action="store_true", help="Prepend the few-shot examples from prompts.py")
     p.add_argument("--no-cache", dest="use_cache", action="store_false",
                    help="Always call the API instead of reusing cached answers")
     p.add_argument("--out", default=config.RESULTS_PATH, help="Where to write the result file")

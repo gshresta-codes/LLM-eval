@@ -28,7 +28,7 @@ jobs:
       - name: Fetch last week's results
         run: |
           mkdir -p prev
-          run_id=$(gh run list --workflow drift.yml --status success --limit 1 --json databaseId --jq '.[0].databaseId')
+          run_id=$(gh run list --workflow drift.yml --status success --limit 1 --json databaseId --jq '.[0].databaseId' || true)
           if [ -n "$run_id" ] && gh run download "$run_id" --name drift-results --dir prev; then
             echo "BASELINE=prev/test.json" >> "$GITHUB_ENV"
           else

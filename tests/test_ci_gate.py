@@ -79,21 +79,37 @@ class TestGate(GateTestCase):
         self.assertEqual(code, 0, report["failures"])
         self.assertIn("PASSED", ci_gate.render(report))
 
-    def test_regression_beyond_noise_fails(self):
+    def _baseline_then(self, failing_prefixes):
         self.fake(sensible_judge)
         ci_gate.run_gate(self.args("--update-baseline"))
 
         def worse(kw):
             prompt = kw["messages"][-1]["content"]
-            if prompt.startswith("Easy 0") or prompt.startswith("Easy 1"):
+            if any(prompt.startswith(p) for p in failing_prefixes):
                 return "No idea."
             return sensible_judge(kw)
         self.fake(worse)
+
+    def test_drop_beyond_noise_band_fails(self):
+        # e1 and e2 are not must-pass items: only the pass-rate drop (25 points) can fail it.
+        self._baseline_then(["Easy 1", "Easy 2"])
         code, report = ci_gate.run_gate(self.args("--skip-canaries"))
         self.assertEqual(code, 1)
-        text = " ".join(report["failures"])
-        self.assertIn("e0", text)  # must-pass item flipped
+        self.assertEqual(len(report["failures"]), 1, report["failures"])
+        self.assertNotIn("e0", report["failures"][0])
         self.assertIn("FAILED", ci_gate.render(report))
+
+    def test_drop_within_noise_band_passes(self):
+        self._baseline_then(["Easy 1"])
+        code, report = ci_gate.run_gate(self.args("--skip-canaries", "--noise-band", "0.2"))
+        self.assertEqual(code, 0, report["failures"])
+
+    def test_must_pass_flip_fails_even_within_noise_band(self):
+        self._baseline_then(["Easy 0"])
+        code, report = ci_gate.run_gate(self.args("--skip-canaries", "--noise-band", "0.5"))
+        self.assertEqual(code, 1)
+        self.assertEqual(len(report["failures"]), 1, report["failures"])
+        self.assertIn("e0", report["failures"][0])
 
     def test_broken_judge_is_reported_as_grader_problem(self):
         def lenient(kw):

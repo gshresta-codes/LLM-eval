@@ -4,7 +4,6 @@ import json
 import tempfile
 import unittest
 from pathlib import Path
-from types import SimpleNamespace
 from unittest import mock
 
 import eval_runner
@@ -152,9 +151,12 @@ class TestClient(FakeClientMixin, unittest.TestCase):
             llm_client.chat("m", [], sleep=lambda s: None)
 
     def test_gives_up_after_max_attempts(self):
-        self.use_fake([RateLimited("x")] * llm_client.MAX_ATTEMPTS)
+        fake = self.use_fake([RateLimited("x")] * llm_client.MAX_ATTEMPTS)
+        sleeps = []
         with self.assertRaises(RateLimited):
-            llm_client.chat("m", [], sleep=lambda s: None)
+            llm_client.chat("m", [], sleep=sleeps.append)
+        self.assertEqual(len(fake.calls), llm_client.MAX_ATTEMPTS)
+        self.assertEqual(sleeps, [llm_client.BASE_DELAY_S * 2 ** i for i in range(llm_client.MAX_ATTEMPTS - 1)])
 
     def test_cache_hit_skips_api_and_salt_separates(self):
         fake = self.use_fake(["one", "two"])
@@ -199,6 +201,7 @@ class TestRunner(FakeClientMixin, unittest.TestCase):
         self.assertEqual(cfg.model, "llama-3.1-8b-instant")
         self.assertEqual(cfg.prompt_name, "cautious")
         self.assertEqual(cfg.temperature, 0.7)
+        self.assertEqual(cfg.judge_model, "openai/gpt-oss-120b")
         self.assertEqual(cfg.judge_mode, "binary")
         self.assertFalse(cfg.judge_rubric)
         self.assertEqual(cfg.slices, ["false_premise"])
@@ -256,7 +259,7 @@ class TestRunner(FakeClientMixin, unittest.TestCase):
         self.assertEqual(len(out["results"]), 3)
 
     def test_main_requires_key(self):
-        with mock.patch.dict("os.environ", {}, clear=True):
+        with mock.patch.dict("os.environ", {}, clear=True), mock.patch("builtins.print"):
             self.assertEqual(eval_runner.main(["--scorer", "exact_match"]), 1)
 
 

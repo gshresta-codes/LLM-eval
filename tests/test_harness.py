@@ -73,8 +73,6 @@ class TestExactMatch(unittest.TestCase):
         self.assertIn("exact_bullets", r["reason"])
 
     def test_dataset_references_mostly_pass(self):
-        import json
-        from pathlib import Path
         items = json.loads((Path(__file__).resolve().parent.parent / "dataset.json").read_text())
         passed = sum(scorers.exact_match(i, i["expected"])["passed"] for i in items)
         self.assertGreaterEqual(passed / len(items), 0.85)

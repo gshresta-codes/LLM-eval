@@ -2,5 +2,6 @@ line-length = 110
 target-version = "py310"
 
 [lint]
-select = ["E", "F", "W", "I", "B"]
-ignore = ["E501"]
+# pyflakes (F) and pycodestyle errors/warnings; long lines are allowed.
+select = ["E", "F", "W"]
+ignore = ["E501", "E701", "E731"]

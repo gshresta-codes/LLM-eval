@@ -24,9 +24,9 @@ To make it permanent (so you don't retype it every session):
 ```
 Then **restart your terminal**.
 
-### 3. Install the Groq Python package
+### 3. Install dependencies
 ```powershell
-pip install groq
+pip install -r requirements.txt          # add requirements-dev.txt for tests
 ```
 
 ### 4. Run your first eval
@@ -39,13 +39,29 @@ python eval_runner.py --scorer exact_match
 ## 🚀 Usage
 
 ```powershell
-python eval_runner.py                        # default scorer (llm_judge)
-python eval_runner.py --scorer llm_judge     # Llama grades 1-5 with reasoning
-python eval_runner.py --scorer exact_match   # keyword overlap (fast, no API calls for scoring)
-python eval_runner.py --scorer human         # you score each response manually
-python eval_runner.py --tags python          # only Python questions
-python eval_runner.py --ids q001 q003        # specific questions only
-python report.py                             # reprint last report without re-running
+python eval_runner.py                                    # defaults from config.py
+python eval_runner.py --scorer llm_judge                 # LLM judge (1-5 scale by default)
+python eval_runner.py --scorer exact_match               # keyword check, no judge calls
+python eval_runner.py --scorer human                     # you score each response manually
+python eval_runner.py --model llama-3.1-8b-instant       # evaluate a different Groq model
+python eval_runner.py --prompt cautious                  # system prompt from prompts.py
+python eval_runner.py --temperature 0.7 --max-tokens 128
+python eval_runner.py --judge-model openai/gpt-oss-120b  # cross-family judge
+python eval_runner.py --judge-mode binary --no-rubric    # judge variants
+python eval_runner.py --split dev --slices false_premise # dataset filters
+python eval_runner.py --tags python --ids q001 q003
+python eval_runner.py --run-name 8b-cautious --out runs/8b-cautious.json
+python report.py                                         # reprint last report
+```
+
+Each result file records the run name, the full config (model, prompt text, temperature,
+judge settings) and the git commit, so any number can be traced to the code that made it.
+Answers are cached in `.cache/answers/` (use `--no-cache` to bypass; `--run-index N` keeps
+repeat runs separate), and rate-limited calls are retried with backoff.
+
+Run the tests (no API key needed):
+```powershell
+python -m pytest            # or: python -m unittest discover -s tests -t .
 ```
 
 ---
@@ -54,8 +70,8 @@ python report.py                             # reprint last report without re-ru
 
 | Scorer | Best for | Speed |
 |---|---|---|
-| `llm_judge` | Open-ended, nuanced answers | ~1s/item |
-| `exact_match` | Factual, short answers | Instant |
+| `llm_judge` | Open-ended, nuanced answers; unparseable verdicts count as fails | ~1s/item |
+| `exact_match` | Factual answers; checks `must_include` facts (or `expected`) and `must_not_say` | Instant |
 | `human` | Ground truth, calibration | Manual |
 
 ---
@@ -64,10 +80,13 @@ python report.py                             # reprint last report without re-ru
 
 ```
 llm-eval/
-├── eval_runner.py   ← Main entry point
-├── scorers.py       ← Three scoring strategies
+├── eval_runner.py   ← Main entry point (CLI flags override config.py)
+├── scorers.py       ← Three scoring strategies + judge prompt/parser
+├── llm_client.py    ← Groq client, retries, answer cache
+├── prompts.py       ← Named system prompts (default, minimal, cautious, none)
 ├── report.py        ← CLI report printer
-├── config.py        ← All settings (model, thresholds, etc.)
+├── config.py        ← Defaults (model, judge, temperature, threshold)
+├── tests/           ← Offline tests (fake Groq client)
 ├── dataset.json     ← Your evaluation dataset
 └── results.json     ← Created after each run
 ```

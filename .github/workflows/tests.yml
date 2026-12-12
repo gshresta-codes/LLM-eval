@@ -1,0 +1,27 @@
+# Job 1 of 3: unit tests and lint on every push. No API calls, no secrets.
+name: Unit tests
+
+on:
+  push:
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+      - run: pip install -r requirements-dev.txt
+      - name: Lint
+        run: ruff check .
+      - name: Validate dataset
+        run: python dataset_schema.py dataset.json
+      - name: Tests (mocked Groq client)
+        run: python -m pytest -q

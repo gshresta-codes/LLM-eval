@@ -20,13 +20,10 @@ import time
 from datetime import datetime
 from pathlib import Path
 
-from groq import Groq
-
 import config
 import scorers
+from llm_client import get_client
 from report import print_report
-
-client = Groq(api_key=os.environ.get("GROQ_API_KEY"))
 
 
 def load_dataset(path: str, tags: list[str] | None, ids: list[str] | None) -> list[dict]:
@@ -41,7 +38,7 @@ def load_dataset(path: str, tags: list[str] | None, ids: list[str] | None) -> li
 def query_model(question: str) -> tuple[str, float]:
     """Send a question to the target model and return (answer, latency_ms)."""
     t0 = time.perf_counter()
-    response = client.chat.completions.create(
+    response = get_client().chat.completions.create(
         model=config.TARGET_MODEL,
         max_tokens=config.MAX_TOKENS,
         messages=[

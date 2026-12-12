@@ -2,11 +2,8 @@
 #  scorers.py  –  Scoring strategies (Groq)
 # ─────────────────────────────────────────────
 
-import os
-from groq import Groq
 from config import JUDGE_MODEL, PASS_THRESHOLD
-
-client = Groq(api_key=os.environ.get("GROQ_API_KEY"))
+from llm_client import get_client
 
 
 # ── 1. LLM-as-Judge ──────────────────────────────────────────────────────────
@@ -41,7 +38,7 @@ def llm_judge(question: str, expected: str, actual: str) -> dict:
         expected=expected,
         actual=actual,
     )
-    response = client.chat.completions.create(
+    response = get_client().chat.completions.create(
         model=JUDGE_MODEL,
         max_tokens=200,
         messages=[{"role": "user", "content": prompt}],

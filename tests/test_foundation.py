@@ -1,5 +1,6 @@
 import importlib
 import os
+import subprocess
 import unittest
 from pathlib import Path
 
@@ -19,6 +20,12 @@ class TestImportsWithoutKey(unittest.TestCase):
     def test_no_bytecode_tracked(self):
         ignore = (ROOT / ".gitignore").read_text()
         self.assertIn("__pycache__/", ignore)
+        try:
+            tracked = subprocess.run(["git", "ls-files"], cwd=ROOT, capture_output=True,
+                                     text=True, check=True).stdout.split()
+        except (OSError, subprocess.CalledProcessError):
+            self.skipTest("not a git checkout")
+        self.assertEqual([f for f in tracked if f.endswith(".pyc") or "__pycache__" in f], [])
 
 
 class TestLoadDataset(unittest.TestCase):

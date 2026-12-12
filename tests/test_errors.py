@@ -63,6 +63,27 @@ class TestErrors(unittest.TestCase):
         again = json.loads(self.file.read_text())
         self.assertTrue(all(f["category"] for f in again))
 
+    def test_reexport_of_fewer_systems_keeps_other_tags(self):
+        both = ["llama8b-minimal", "llama70b-default"]
+        errors.export(self.exp, both, self.file)
+        tagged = json.loads(self.file.read_text())
+        for f in tagged:
+            f["category"] = "factual"
+        self.file.write_text(json.dumps(tagged))
+        errors.export(self.exp, ["llama8b-minimal"], self.file)
+        errors.export(self.exp, both, self.file)
+        again = json.loads(self.file.read_text())
+        self.assertEqual(len(again), 4)
+        self.assertTrue(all(f["category"] == "factual" for f in again))
+
+    def test_report_handles_rows_without_slice(self):
+        self.file.write_text(json.dumps([
+            {"system": "s", "id": "a", "slice": None, "input": "q", "expected": "e", "actual": "x",
+             "category": "factual", "note": ""},
+            {"system": "s", "id": "b", "slice": "multi_step", "input": "q", "expected": "e",
+             "actual": "x", "category": "reasoning", "note": ""}]))
+        self.assertIn("unknown: Factual error (1)", errors.report(self.file))
+
     def test_quit_saves_progress(self):
         errors.export(self.exp, ["llama8b-minimal"], self.file)
         answers = iter(["1", "", "q"])

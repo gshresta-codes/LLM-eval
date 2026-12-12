@@ -67,6 +67,9 @@ def export(exp_dir: Path, system_ids: list[str] | None, out: Path) -> list[dict]
                 "suggested": _suggest(r),
                 "category": prev.get("category"), "note": prev.get("note", ""),
             })
+    # Keep earlier exports (and their tags) for systems not exported this time.
+    exported = {f["system"] for f in failures}
+    failures = [f for f in existing.values() if f["system"] not in exported] + failures
     out.parent.mkdir(parents=True, exist_ok=True)
     out.write_text(json.dumps(failures, indent=2, ensure_ascii=False))
     return failures
@@ -117,7 +120,7 @@ def report(path: Path, examples: int = 3) -> str:
             lines.append(f"| {label} | " + " | ".join(str(counts[key][s]) for s in systems) + " |")
     by_slice: dict[str, Counter] = defaultdict(Counter)
     for f in tagged:
-        by_slice[f["slice"]][f["category"]] += 1
+        by_slice[f.get("slice") or "unknown"][f["category"]] += 1
     if by_slice:
         lines += ["", "Most common failure per slice:", ""]
         for sl, c in sorted(by_slice.items()):

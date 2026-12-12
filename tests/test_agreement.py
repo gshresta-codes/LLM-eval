@@ -117,7 +117,9 @@ class TestStudyFlow(unittest.TestCase):
         self.assertEqual(lenient["fail_recall"], 0.0)
         self.assertEqual(lenient["kappa"], 0.0)
         self.assertEqual(result["best_setup"], "llama-binary-rubric-reason")
-        self.assertIn("friend", result["human_human"])
+        friend = result["human_human"]["friend"]
+        self.assertAlmostEqual(friend["raw_agreement"], 5 / 6)
+        self.assertAlmostEqual(friend["kappa"], 2 / 3)
         self.assertIn("original-run-judge", result["setups"])
         self.assertIn("Best setup", agreement.render_analysis(result))
 
@@ -142,6 +144,15 @@ class TestStudyFlow(unittest.TestCase):
         self.assertEqual(lb["fail_to_pass_when_padded"], 6)
         rc = agreement.reference_copy(items, setup)
         self.assertEqual((rc["n"], rc["wrongly_passed"]), (6, 0))
+
+    def test_reference_copy_catches_lenient_judge(self):
+        items = agreement._load_items(str(self.d / "dataset.json"))
+        self.fake(lambda kw: "REASON: matches the reference\nVERDICT: CORRECT")
+        setup = agreement.SETUPS["llama-binary-rubric-reason"]
+        rc = agreement.reference_copy(items, setup)
+        self.assertEqual(rc["wrongly_passed"], 6)
+        prompt = llm_client.get_client().calls[0]["messages"][0]["content"]
+        self.assertIn("Also, wrong0.", prompt)
 
 
 if __name__ == "__main__":

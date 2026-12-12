@@ -52,7 +52,7 @@ for _model, _mode, _rubric, _reasoning in product(
 
 # A smaller default set: one change at a time from today's judge.
 CORE_SETUPS = [
-    "llama-scale5-norubric-reason",   # today's judge (same family, 1-5, no rubric)
+    "llama-scale5-norubric-reason",   # the original project's judge (same family, 1-5, no rubric)
     "gptoss-scale5-norubric-reason",  # cross-family
     "llama-binary-norubric-reason",   # binary prompt
     "llama-scale5-rubric-reason",     # with rubric

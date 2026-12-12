@@ -129,9 +129,6 @@ class TestExperiment(unittest.TestCase):
         self.assertEqual(msgs[-1]["content"], "Question 0?")
 
 
-if __name__ == "__main__":
-    unittest.main()
-
 
 class TestSummarize(unittest.TestCase):
     def test_summary_tables_and_criteria(self):
@@ -178,3 +175,7 @@ class TestSummarize(unittest.TestCase):
         self.assertTrue(crit["Cost cut vs reference"]["met"])
         self.assertIn("misses at least one bar", markdown)
         self.assertIn("| 1 | llama70b-default |", markdown)
+
+
+if __name__ == "__main__":
+    unittest.main()

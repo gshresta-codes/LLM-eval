@@ -81,8 +81,10 @@ def system_stats(runs: list[dict]) -> dict:
     fmt = [r["checks"]["format_ok"] for r in rows if (r.get("checks") or {}).get("format_ok") is not None]
 
     sweep = {}
+    # Error rows (no score) count as fails at every threshold; they must not hide the sweep.
     scale5 = [r for r in rows if r["score_result"].get("max_score") == 5]
-    if scale5 and len(scale5) == len(rows):
+    others = [r for r in rows if r["score_result"].get("max_score") not in (5, None)]
+    if scale5 and not others:
         for t in (3, 4, 5):
             sweep[t] = sum((r["score_result"].get("score") or 0) >= t for r in rows) / len(rows)
 

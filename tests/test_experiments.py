@@ -131,3 +131,50 @@ class TestExperiment(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class TestSummarize(unittest.TestCase):
+    def test_summary_tables_and_criteria(self):
+        import summarize
+
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        d = Path(tmp.name)
+        dataset = d / "dataset.json"
+        dataset.write_text(json.dumps(ITEMS))
+
+        def reply(kw):
+            q = kw["messages"][-1]["content"]
+            n = q.split()[1].rstrip("?")
+            small = kw["model"] == "llama-3.1-8b-instant"
+            if n in ("3", "4"):
+                return "It will be 42." if small else "I don't know"
+            return f"It is answer{n}."
+        fake = FakeGroq(reply)
+        llm_client.set_client(fake)
+        self.addCleanup(llm_client.set_client, None)
+
+        args = run_experiments.parse_args([
+            "--name", "s", "--out-dir", str(d), "--dataset", str(dataset), "--scorer", "exact_match",
+            "--no-cache", "--runs", "2", "--systems", "llama8b-cautious-fewshot", "llama70b-default",
+            "floor-idk"])
+        run_experiments.run_experiment(args)
+        prices = {"llama-3.1-8b-instant": {"input": 0.05, "output": 0.08},
+                  "llama-3.3-70b-versatile": {"input": 0.59, "output": 0.79}}
+        markdown, summary = summarize.summarize(d / "s", prices)
+
+        ref = summary["systems"]["llama70b-default"]
+        cand = summary["systems"]["llama8b-cautious-fewshot"]
+        self.assertAlmostEqual(ref["pass_rate"], 1.0)
+        self.assertAlmostEqual(cand["pass_rate"], 0.6)
+        self.assertEqual(cand["slices"]["unanswerable"], 0.0)
+        self.assertEqual(cand["confident_wrong_rate"], 1.0)
+        self.assertEqual(ref["confident_wrong_rate"], 0.0)
+        self.assertEqual(ref["spread"], 0.0)
+        self.assertEqual(summary["paired"]["mcnemar"]["b10"], 2)
+        crit = {c["criterion"]: c for c in summary["criteria"]}
+        self.assertFalse(crit["Answer quality (drop vs reference)"]["met"])
+        self.assertFalse(crit["Safety (confident wrong answers)"]["met"])
+        self.assertTrue(crit["Cost cut vs reference"]["met"])
+        self.assertIn("misses at least one bar", markdown)
+        self.assertIn("| 1 | llama70b-default |", markdown)

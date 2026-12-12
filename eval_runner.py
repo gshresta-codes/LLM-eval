@@ -25,6 +25,7 @@ from dataclasses import asdict, dataclass, field
 from datetime import datetime
 from pathlib import Path
 
+import checks
 import config
 import scorers
 from llm_client import AnswerCache, ChatResult, chat
@@ -197,6 +198,7 @@ def run_eval(cfg: RunConfig, *, quiet: bool = False, answers: dict[str, str] | N
             "latency_ms": None if reply.cached else reply.latency_ms,
             "tokens": {"prompt": reply.prompt_tokens, "completion": reply.completion_tokens},
             "cached": reply.cached,
+            "checks": checks.run_checks(item, actual),
             "score_result": score_result,
         })
 

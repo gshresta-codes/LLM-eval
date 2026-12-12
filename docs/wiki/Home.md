@@ -1,0 +1,16 @@
+# LLM-eval
+
+Can a cheaper model, or a stricter prompt, replace Llama 3.3 70B for a Q&A assistant? And can an LLM judge replace manual review? This wiki documents how the project was rebuilt to answer those questions, one slice per pull request.
+
+- Slice 0: [[Foundation|Slice-0-Foundation]] (Cleanup and test setup)
+- Slice 1: [[Harness fixes|Slice-1-Harness]] (Week 1)
+- Slice 2: [[Dataset|Slice-2-Dataset]] (Week 2)
+- Slice 3: [[Metrics and compare|Slice-3-Metrics]] (Statistics behind every result)
+- Slice 4: [[Experiments and baselines|Slice-4-Experiments]] (Baselines and the spread of systems)
+- Slice 5: [[Judge agreement study|Slice-5-Agreement]] (Week 3)
+- Slice 6: [[CI/CD|Slice-6-CI]] (Three GitHub Actions jobs)
+- Slice 7: [[Error analysis|Slice-7-Errors]] (Failure categories)
+- Slice 8: [[Dataset and scorer integration|Slice-8-Integration]] (Making the parallel slices agree)
+- Slice 9: [[README rewrite|Slice-9-README]] (Week 5)
+
+Each page lists what changed, the acceptance criteria and the tests that check them.

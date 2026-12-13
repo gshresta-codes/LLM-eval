@@ -11,7 +11,7 @@ use, and a check of every success criterion in criteria.py. Also writes summary.
 next to the manifest for charts and CI.
 
 prices.json (optional, you fill it from Groq's pricing page):
-    {"llama-3.1-8b-instant": {"input": 0.05, "output": 0.08}, ...}   # USD per 1M tokens
+    {"openai/gpt-oss-20b": {"input": 0.17, "output": 0.36}, ...}   # USD per 1M tokens
 """
 
 from __future__ import annotations

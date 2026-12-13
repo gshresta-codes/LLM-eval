@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Error analysis: tag every failure with one category, then count by system.
 
-    python errors.py export runs/<experiment> --systems llama8b-minimal llama70b-default
+    python errors.py export runs/<experiment> --systems gptoss20b-minimal gptoss120b-default
     python errors.py tag                     # walk untagged failures, pick a category
     python errors.py report                  # counts per system + worked examples
 
@@ -142,7 +142,7 @@ def main(argv: list[str] | None = None) -> int:
     sub = p.add_subparsers(dest="cmd", required=True)
     e = sub.add_parser("export")
     e.add_argument("experiment")
-    e.add_argument("--systems", nargs="*", default=["llama8b-minimal", "llama70b-default"])
+    e.add_argument("--systems", nargs="*", default=["gptoss20b-minimal", "gptoss120b-default"])
     sub.add_parser("tag")
     r = sub.add_parser("report")
     r.add_argument("--examples", type=int, default=3)

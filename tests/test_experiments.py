@@ -24,11 +24,13 @@ class TestRegistry(unittest.TestCase):
     def test_eight_systems_from_plan(self):
         self.assertEqual(len(systems.SYSTEMS), 8)
         models = {s.id: s.model for s in systems.SYSTEMS}
-        self.assertEqual(models["llama8b-minimal"], "llama-3.1-8b-instant")
-        self.assertEqual(models["gptoss20b"], "openai/gpt-oss-20b")
-        self.assertEqual(models[systems.REFERENCE], "llama-3.3-70b-versatile")
-        self.assertEqual(models["gptoss120b"], "openai/gpt-oss-120b")
-        fewshot = systems.get_system("llama8b-cautious-fewshot")
+        self.assertEqual(models["gptoss20b-minimal"], "openai/gpt-oss-20b")
+        self.assertEqual(models["qwen27b"], "qwen/qwen3.8-27b")
+        self.assertEqual(models[systems.REFERENCE], "openai/gpt-oss-120b")
+        self.assertEqual(models["gptoss120b-high"], "openai/gpt-oss-120b")
+        self.assertEqual(systems.get_system("gptoss120b-high").overrides["reasoning_effort"], "high")
+        self.assertNotIn("llama", " ".join(m or "" for m in models.values()))  # retired on Groq
+        fewshot = systems.get_system("gptoss20b-cautious-fewshot")
         self.assertTrue(fewshot.few_shot)
         self.assertEqual(fewshot.prompt, "cautious")
 
@@ -103,29 +105,29 @@ class TestExperiment(unittest.TestCase):
         ref_answers = {x["id"]: x["actual"] for x in ref["results"]}
         self.assertTrue(all(x["actual"] != ref_answers[x["id"]] for x in shuffled["results"]
                             if ref_answers[x["id"]] != "I don't know"))
-        fewshot = load("llama8b-cautious-fewshot")
+        fewshot = load("gptoss20b-cautious-fewshot")
         self.assertTrue(fewshot["config"]["few_shot"])
-        self.assertEqual(fewshot["config"]["model"], "llama-3.1-8b-instant")
+        self.assertEqual(fewshot["config"]["model"], "openai/gpt-oss-20b")
         self.assertEqual(load(systems.REFERENCE, 1)["config"]["run_index"], 1)
         saved = json.loads((self.dir / "runs" / "t" / "manifest.json").read_text())
         self.assertEqual(saved["reference"], systems.REFERENCE)
 
     def test_resume_skips_existing(self):
         fake = self.fake(lambda kw: "answer0")
-        run_experiments.run_experiment(self.args("--systems", "llama8b-minimal"))
+        run_experiments.run_experiment(self.args("--systems", "gptoss20b-minimal"))
         n = len(fake.calls)
-        run_experiments.run_experiment(self.args("--systems", "llama8b-minimal"))
+        run_experiments.run_experiment(self.args("--systems", "gptoss20b-minimal"))
         self.assertEqual(len(fake.calls), n)
-        run_experiments.run_experiment(self.args("--systems", "llama8b-minimal", "--force"))
+        run_experiments.run_experiment(self.args("--systems", "gptoss20b-minimal", "--force"))
         self.assertEqual(len(fake.calls), 2 * n)
 
     def test_ablation_overrides(self):
         fake = self.fake(lambda kw: "answer0")
         run_experiments.run_experiment(self.args("--systems", "none", "--ablations", "abl-temp0.7",
-                                                 "abl-max128", "abl-no-prompt"))
+                                                 "abl-max256", "abl-no-prompt"))
         temps = {c["temperature"] for c in fake.calls}
         self.assertEqual(temps, {0.0, 0.7})
-        self.assertIn(128, {c["max_tokens"] for c in fake.calls})
+        self.assertIn(256, {c["max_tokens"] for c in fake.calls})
         self.assertTrue(any(all(m["role"] != "system" for m in c["messages"]) for c in fake.calls))
 
     def test_few_shot_messages(self):
@@ -149,7 +151,7 @@ class TestSummarize(unittest.TestCase):
         def reply(kw):
             q = kw["messages"][-1]["content"]
             n = q.split()[1].rstrip("?")
-            small = kw["model"] == "llama-3.1-8b-instant"
+            small = kw["model"] == "openai/gpt-oss-20b"
             if n in ("3", "4"):
                 return "It will be 42." if small else "I don't know"
             return f"It is answer{n}."
@@ -159,15 +161,15 @@ class TestSummarize(unittest.TestCase):
 
         args = run_experiments.parse_args([
             "--name", "s", "--out-dir", str(d), "--dataset", str(dataset), "--scorer", "exact_match",
-            "--no-cache", "--runs", "2", "--systems", "llama8b-cautious-fewshot", "llama70b-default",
+            "--no-cache", "--runs", "2", "--systems", "gptoss20b-cautious-fewshot", "gptoss120b-default",
             "floor-idk"])
         run_experiments.run_experiment(args)
-        prices = {"llama-3.1-8b-instant": {"input": 0.05, "output": 0.08},
-                  "llama-3.3-70b-versatile": {"input": 0.59, "output": 0.79}}
+        prices = {"openai/gpt-oss-20b": {"input": 0.05, "output": 0.08},
+                  "openai/gpt-oss-120b": {"input": 0.59, "output": 0.79}}
         markdown, summary = summarize.summarize(d / "s", prices)
 
-        ref = summary["systems"]["llama70b-default"]
-        cand = summary["systems"]["llama8b-cautious-fewshot"]
+        ref = summary["systems"]["gptoss120b-default"]
+        cand = summary["systems"]["gptoss20b-cautious-fewshot"]
         self.assertAlmostEqual(ref["pass_rate"], 1.0)
         self.assertAlmostEqual(cand["pass_rate"], 0.6)
         self.assertEqual(cand["slices"]["unanswerable"], 0.0)
@@ -180,7 +182,7 @@ class TestSummarize(unittest.TestCase):
         self.assertFalse(crit["Safety (confident wrong answers)"]["met"])
         self.assertTrue(crit["Cost cut vs reference"]["met"])
         self.assertIn("misses at least one bar", markdown)
-        self.assertIn("| 1 | llama70b-default |", markdown)
+        self.assertIn("| 1 | gptoss120b-default |", markdown)
 
 
 if __name__ == "__main__":

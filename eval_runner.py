@@ -6,8 +6,8 @@
 #  Usage:
 #    python eval_runner.py                                   # defaults from config.py
 #    python eval_runner.py --scorer exact_match              # no judge calls
-#    python eval_runner.py --model llama-3.1-8b-instant --prompt cautious
-#    python eval_runner.py --judge-model openai/gpt-oss-120b --judge-mode binary
+#    python eval_runner.py --model openai/gpt-oss-20b --prompt cautious
+#    python eval_runner.py --judge-model openai/gpt-oss-120b --judge-mode binary   # same-family judge
 #    python eval_runner.py --split dev --slices false_premise unanswerable
 #    python eval_runner.py --tags python --ids q001 q003
 #    python eval_runner.py --run-name 8b-cautious --out runs/8b-cautious.json
@@ -28,7 +28,7 @@ from pathlib import Path
 import checks
 import config
 import scorers
-from llm_client import AnswerCache, ChatResult, chat
+from llm_client import AnswerCache, ChatResult, ModelUnavailable, chat
 from prompts import FEW_SHOT, get_prompt
 from report import print_report
 
@@ -54,6 +54,7 @@ class RunConfig:
     run_index: int = 0
     use_cache: bool = True
     few_shot: bool = False
+    reasoning_effort: str | None = None   # overrides config.MODEL_PARAMS for the target model
     out: str = config.RESULTS_PATH
     extra: dict = field(default_factory=dict)
 
@@ -171,7 +172,10 @@ def run_eval(cfg: RunConfig, *, quiet: bool = False, answers: dict[str, str] | N
             else:
                 reply = chat(cfg.model, build_messages(item, system_prompt, cfg.few_shot),
                              temperature=cfg.temperature, max_tokens=cfg.max_tokens,
-                             cache=cache, cache_salt=f"run{cfg.run_index}")
+                             cache=cache, cache_salt=f"run{cfg.run_index}",
+                             params={"reasoning_effort": cfg.reasoning_effort} if cfg.reasoning_effort else None)
+        except ModelUnavailable:
+            raise  # every item would fail the same way: stop the run
         except Exception as e:  # noqa: BLE001 - record and keep going
             say(f"  x Model error: {e}")
             results.append({**row, "actual": None, "latency_ms": None, "tokens": None,
@@ -187,6 +191,8 @@ def run_eval(cfg: RunConfig, *, quiet: bool = False, answers: dict[str, str] | N
             score_result = scorers.score(cfg.scorer, item, actual, **options)
             mark = "PASS" if score_result["passed"] else "FAIL"
             say(f"  {mark} {score_result['score']}/{score_result['max_score']} | {score_result['reason']}")
+        except ModelUnavailable:
+            raise  # the judge model is gone: stop the run
         except Exception as e:  # noqa: BLE001
             say(f"  ! Scorer error: {e}")
             score_result = {"method": cfg.scorer, "score": None, "max_score": None,
@@ -232,7 +238,7 @@ def parse_args(argv: list[str] | None = None) -> RunConfig:
     p.add_argument("--temperature", type=float, default=config.TEMPERATURE)
     p.add_argument("--max-tokens", type=int, default=config.MAX_TOKENS)
     p.add_argument("--judge-model", default=config.JUDGE_MODEL,
-                   help=f"Judge model id (cross-family option: {config.CROSS_FAMILY_JUDGE})")
+                   help=f"Judge model id (same-family option: {config.SAME_FAMILY_JUDGE})")
     p.add_argument("--judge-mode", default=config.JUDGE_MODE, choices=list(scorers.JUDGE_MODES))
     p.add_argument("--no-rubric", dest="judge_rubric", action="store_false",
                    help="Judge without the item's must_include / must_not_say rubric")

@@ -169,7 +169,7 @@ class TestClient(FakeClientMixin, unittest.TestCase):
     def test_gives_up_after_max_attempts(self):
         fake = self.use_fake([RateLimited("x")] * llm_client.MAX_ATTEMPTS)
         sleeps = []
-        with self.assertRaises(RateLimited):
+        with self.assertRaises(llm_client.RateLimitExhausted):
             llm_client.chat("m", [], sleep=sleeps.append)
         self.assertEqual(len(fake.calls), llm_client.MAX_ATTEMPTS)
         self.assertEqual(sleeps, [llm_client.BASE_DELAY_S * 2 ** i for i in range(llm_client.MAX_ATTEMPTS - 1)])

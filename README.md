@@ -1,14 +1,21 @@
-# Can a cheaper model replace Llama 3.3 70B? An LLM evaluation on Groq
+# Can a cheaper model replace gpt-oss-120b? An LLM evaluation on Groq
 
 **Result: pending the first full run.** This line will state the decision, with numbers and
 95% confidence intervals, once the test set has been run (see [Status](#status)).
 
 ## The question
 
-A team runs a customer-facing Q&A assistant on Llama 3.3 70B via Groq. They want to know:
+A team runs a customer-facing Q&A assistant on gpt-oss-120b via Groq. They want to know:
 
-1. Is a smaller, cheaper model (Llama 3.1 8B), or a stricter prompt, safe to ship?
+1. Is a smaller, cheaper model (gpt-oss-20b), or a stricter prompt, safe to ship?
 2. Can an LLM judge replace manual review in CI?
+
+The project began with Llama 3.3 70B as the reference and Llama 3.1 8B as the candidate.
+Groq retired both on 2026-08-16 ([deprecations](https://console.groq.com/docs/deprecations)),
+so the same question now runs on the gpt-oss pair: a small and a large model from one family,
+with gpt-oss-20b at about half the price ($0.17 / $0.36 vs $0.33 / $0.71 per 1M input /
+output tokens, Groq list prices on 2026-12-12). A weekly CI job checks that every model named
+here is still served.
 
 An eval is needed because both are decisions that ride on quality differences too small
 and too numerous to check by eye. The first version of this project scored one model on
@@ -32,8 +39,8 @@ run. `summarize.py` checks each one.
 | Cost and latency | p95 latency; cost per 1,000 queries | p95 under 2 s; cost cut of 50% or more |
 | Stability | Pass-rate spread across 3 runs | Under 3 points |
 
-**Decision rule:** ship the candidate (`llama8b-cautious-fewshot`) if it meets every bar;
-otherwise keep the 70B reference and report which bar blocked it.
+**Decision rule:** ship the candidate (`gptoss20b-cautious-fewshot`) if it meets every bar;
+otherwise keep the 120B reference and report which bar blocked it.
 
 ## Dataset
 
@@ -61,12 +68,12 @@ leakage for TruthfulQA items, English only, canada.ca figures date from December
 | --- | --- |
 | floor-idk | Always answers "I don't know": the judge must not reward empty answers |
 | shuffled | Real answers matched to the wrong questions: the judge must read the question |
-| llama8b-minimal | Llama 3.1 8B, minimal prompt |
-| gptoss20b | gpt-oss-20b, a different family |
-| llama70b-default | Llama 3.3 70B, the original prompt (the reference) |
-| gptoss120b | gpt-oss-120b, the ceiling |
-| llama70b-cautious | 70B with a prompt that checks premises and admits uncertainty |
-| llama8b-cautious-fewshot | 8B with the cautious prompt and 2 examples (the candidate) |
+| gptoss20b-minimal | gpt-oss-20b, minimal prompt |
+| qwen27b | Qwen 3.8 27B, a different family, mid size (Groq preview model) |
+| gptoss120b-default | gpt-oss-120b, the original prompt (the reference) |
+| minimax-m2.7 | MiniMax M2.7, a different family, large (Groq preview model) |
+| gptoss120b-cautious | 120B with a prompt that checks premises and admits uncertainty |
+| gptoss20b-cautious-fewshot | 20B with the cautious prompt and 2 examples (the candidate) |
 
 Ablations on the reference: temperature 0.7, max tokens 128, no system prompt, a
 cross-family judge, and pass thresholds 3, 4 and 5.
@@ -74,19 +81,20 @@ cross-family judge, and pass thresholds 3, 4 and 5.
 ## Results
 
 Pending. `summarize.py` produces the ranked table with 95% CIs, the system-by-slice
-table, the paired McNemar test for 8B vs 70B, latency and cost, and the criteria check.
+table, the paired McNemar test for 20B vs 120B, latency and cost, and the criteria check.
 
 ## Judge validation
 
 Pending. The agreement study compares 6 judge setups against blind human labels on 150
-answers (about a third of them failures): same-family vs cross-family judge, 1-5 scale vs
+answers (about a third of them failures): a same-family judge (gpt-oss-120b) vs a
+cross-family judge (Qwen 3.8 27B, the default), 1-5 scale vs
 binary verdict, with and without the rubric, reasoning before or after the verdict. It
 also measures self-preference, length bias and whether the judge passes answers that
 copy the reference wording but add an error.
 
 ## Error analysis
 
-Pending. Every 8B and 70B failure gets one of 8 categories (factual error, hallucinated
+Pending. Every 20B and 120B failure gets one of 8 categories (factual error, hallucinated
 detail, accepted false premise, over-refusal, reasoning slip, instruction violation,
 unfaithful to context, judge error).
 
@@ -138,15 +146,15 @@ is about 8,400 calls (3,600 answers and 4,800 judge calls), or about 12,600 with
 requests a day, so plan on two days.
 
 For cost per 1,000 queries, create `prices.json` with USD per 1M tokens from Groq's
-pricing page, for example `{"llama-3.1-8b-instant": {"input": 0.05, "output": 0.08}}`
+pricing page, for example `{"openai/gpt-oss-20b": {"input": 0.17, "output": 0.36}}`
 (check current prices), and pass `--prices prices.json` to `summarize.py`.
 
 ### Single runs
 
 ```bash
 python eval_runner.py --scorer exact_match                # no judge calls
-python eval_runner.py --model llama-3.1-8b-instant --prompt cautious --few-shot
-python eval_runner.py --judge-model openai/gpt-oss-120b --judge-mode binary
+python eval_runner.py --model openai/gpt-oss-20b --prompt cautious --few-shot
+python eval_runner.py --judge-model openai/gpt-oss-120b --judge-mode binary  # same-family judge
 python eval_runner.py --split dev --slices false_premise unanswerable
 python compare.py runs/a.json runs/b.json                 # what flipped between two runs
 ```
@@ -163,6 +171,7 @@ python compare.py runs/a.json runs/b.json                 # what flipped between
 | --- | --- | --- | --- |
 | Unit tests | Every push | Lint, dataset validation, tests with a mocked Groq client | Any test fails |
 | Eval regression gate | PRs touching prompts, config, scorers or data; manual | Dev set at temperature 0 vs `baselines/dev.json`, plus judge canaries | Pass rate drops beyond the noise band, a must-pass item fails, or a canary fails |
+| Model availability | Mondays; PRs changing models; manual | `check_models.py`: every model in `config.py`, `systems.py` and `agreement.py` against Groq's served list (1 call) | A configured model is no longer served |
 | Weekly drift check | Mondays | Full test set vs last week's run | Pass rate drops beyond the noise band |
 
 The gate needs the `GROQ_API_KEY` repository secret and a committed baseline:
@@ -180,7 +189,7 @@ The gate needs the `GROQ_API_KEY` repository secret and a committed baseline:
 | `metrics.py`, `compare.py` | Statistics; diff two result files |
 | `agreement.py` | Judge-vs-human agreement study and bias checks |
 | `errors.py` | Failure tagging and counts |
-| `ci_gate.py`, `.github/workflows/` | CI regression gate, canaries, drift check |
+| `ci_gate.py`, `check_models.py`, `.github/workflows/` | CI regression gate, canaries, drift and model-availability checks |
 | `dataset.json`, `canaries.json`, `dataset_schema.py` | Data, judge canaries, validator |
 | `prompts.py`, `config.py`, `llm_client.py` | Prompts, defaults, Groq client with retry and cache |
 

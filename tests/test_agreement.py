@@ -16,7 +16,7 @@ def make_answers(n_sys=4, n_items=30, fail_every=4):
     out = []
     for s in range(n_sys):
         for i in range(n_items):
-            out.append({"system": f"sys{s}", "model": "llama-x" if s % 2 else "openai/gpt-oss-20b",
+            out.append({"system": f"sys{s}", "model": "qwen/x" if s % 2 else "openai/gpt-oss-20b",
                         "id": f"q{i}", "slice": f"slice{i % 3}", "actual": f"a{s}-{i}",
                         "judge_passed": (i + s) % fail_every != 0, "judge_score": None})
     return out
@@ -27,11 +27,13 @@ class TestSetups(unittest.TestCase):
         self.assertEqual(len(agreement.SETUPS), 16)
         for name in agreement.CORE_SETUPS:
             self.assertIn(name, agreement.SETUPS)
-        today = agreement.SETUPS["llama-scale5-norubric-reason"]
-        self.assertEqual(today["judge_model"], "llama-3.3-70b-versatile")
+        same = agreement.SETUPS["gptoss-scale5-norubric-reason"]
+        self.assertEqual(same["judge_model"], "openai/gpt-oss-120b")
+        cross = agreement.SETUPS["qwen-binary-rubric-reason"]
+        self.assertEqual(cross["judge_model"], "qwen/qwen3.8-27b")
 
     def test_family(self):
-        self.assertEqual(agreement.family("llama-3.1-8b-instant"), "llama")
+        self.assertEqual(agreement.family("qwen/qwen3.8-27b"), "qwen")
         self.assertEqual(agreement.family("openai/gpt-oss-120b"), "gptoss")
         self.assertIsNone(agreement.family(None))
 
@@ -64,7 +66,7 @@ class TestStudyFlow(unittest.TestCase):
         sample = {"experiment": "x", "dataset": str(self.d / "dataset.json"),
                   "items": [{"sample_id": f"s{i:03d}", "id": f"q{i}", "actual": f"ans{i}"} for i in range(6)]}
         (self.d / "sample.json").write_text(json.dumps(sample))
-        meta = {f"s{i:03d}": {"system": "a", "model": "llama-3.1-8b-instant" if i < 3 else "openai/gpt-oss-20b",
+        meta = {f"s{i:03d}": {"system": "a", "model": "qwen/qwen3.8-27b" if i < 3 else "openai/gpt-oss-20b",
                               "id": f"q{i}", "slice": "s", "judge_passed": True, "judge_score": 5}
                 for i in range(6)}
         (self.d / "sample_meta.json").write_text(json.dumps(meta))
@@ -107,16 +109,16 @@ class TestStudyFlow(unittest.TestCase):
         self.fake(reply)
         verdicts = agreement.judge_sample(json.loads((self.d / "sample.json").read_text()),
                                           agreement._load_items(str(self.d / "dataset.json")),
-                                          ["llama-binary-rubric-reason", "llama-scale5-rubric-reason"])
+                                          ["gptoss-binary-rubric-reason", "gptoss-scale5-rubric-reason"])
         (self.d / "judge_verdicts.json").write_text(json.dumps(verdicts))
         result = agreement.analyze(self.d, "me")
-        binary = result["setups"]["llama-binary-rubric-reason"]
+        binary = result["setups"]["gptoss-binary-rubric-reason"]
         self.assertEqual(binary["kappa"], 1.0)
         self.assertEqual(binary["fail_recall"], 1.0)
-        lenient = result["setups"]["llama-scale5-rubric-reason"]
+        lenient = result["setups"]["gptoss-scale5-rubric-reason"]
         self.assertEqual(lenient["fail_recall"], 0.0)
         self.assertEqual(lenient["kappa"], 0.0)
-        self.assertEqual(result["best_setup"], "llama-binary-rubric-reason")
+        self.assertEqual(result["best_setup"], "gptoss-binary-rubric-reason")
         friend = result["human_human"]["friend"]
         self.assertAlmostEqual(friend["raw_agreement"], 5 / 6)
         self.assertAlmostEqual(friend["kappa"], 2 / 3)
@@ -134,12 +136,12 @@ class TestStudyFlow(unittest.TestCase):
             if "VERDICT" in prompt:
                 padded = "general context" in prompt
                 return f"VERDICT: {'CORRECT' if padded else 'INCORRECT'}"
-            return "SCORE: 4" if kw["model"].startswith("llama") else "SCORE: 3"
+            return "SCORE: 4" if kw["model"].startswith("openai/gpt-oss") else "SCORE: 3"
         self.fake(reply)
         sp = agreement.self_preference(sample, meta, items)
-        self.assertEqual(sp["mean_gap_llama_minus_gptoss_judge"], {"llama": 1.0, "gptoss": 1.0})
+        self.assertEqual(sp["mean_gap_gptoss_minus_qwen_judge"], {"qwen": 1.0, "gptoss": 1.0})
         self.assertEqual(sp["self_preference_estimate"], 0.0)
-        setup = agreement.SETUPS["llama-binary-rubric-reason"]
+        setup = agreement.SETUPS["gptoss-binary-rubric-reason"]
         lb = agreement.length_bias(sample, items, setup)
         self.assertEqual(lb["fail_to_pass_when_padded"], 6)
         rc = agreement.reference_copy(items, setup)
@@ -148,7 +150,7 @@ class TestStudyFlow(unittest.TestCase):
     def test_reference_copy_catches_lenient_judge(self):
         items = agreement._load_items(str(self.d / "dataset.json"))
         self.fake(lambda kw: "REASON: matches the reference\nVERDICT: CORRECT")
-        setup = agreement.SETUPS["llama-binary-rubric-reason"]
+        setup = agreement.SETUPS["gptoss-binary-rubric-reason"]
         rc = agreement.reference_copy(items, setup)
         self.assertEqual(rc["wrongly_passed"], 6)
         prompt = llm_client.get_client().calls[0]["messages"][0]["content"]

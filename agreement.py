@@ -34,15 +34,15 @@ from metrics import (
     raw_agreement,
 )
 
-LLAMA_JUDGE = "llama-3.3-70b-versatile"
-GPT_JUDGE = config.CROSS_FAMILY_JUDGE
+SAME_JUDGE = config.SAME_FAMILY_JUDGE     # gpt-oss-120b: same family as the systems graded
+CROSS_JUDGE = config.CROSS_FAMILY_JUDGE   # Qwen: a different family
 
 # Judge setups compared in the study (the plan's list).
 SETUPS: dict[str, dict] = {}
 for _model, _mode, _rubric, _reasoning in product(
-        (LLAMA_JUDGE, GPT_JUDGE), ("scale5", "binary"), (True, False), (True, False)):
+        (SAME_JUDGE, CROSS_JUDGE), ("scale5", "binary"), (True, False), (True, False)):
     _name = "{}-{}-{}-{}".format(
-        "llama" if _model == LLAMA_JUDGE else "gptoss",
+        "gptoss" if _model == SAME_JUDGE else "qwen",
         _mode,
         "rubric" if _rubric else "norubric",
         "reason" if _reasoning else "verdict",
@@ -52,15 +52,15 @@ for _model, _mode, _rubric, _reasoning in product(
 
 # A smaller default set: one change at a time from today's judge.
 CORE_SETUPS = [
-    "llama-scale5-norubric-reason",   # the original project's judge (same family, 1-5, no rubric)
-    "gptoss-scale5-norubric-reason",  # cross-family
-    "llama-binary-norubric-reason",   # binary prompt
-    "llama-scale5-rubric-reason",     # with rubric
-    "llama-scale5-norubric-verdict",  # verdict before reasoning
-    "gptoss-binary-rubric-reason",    # all changes together
+    "gptoss-scale5-norubric-reason",   # like the original project's judge (same family, 1-5, no rubric)
+    "qwen-scale5-norubric-reason",     # cross-family
+    "gptoss-binary-norubric-reason",   # binary prompt
+    "gptoss-scale5-rubric-reason",     # with rubric
+    "gptoss-scale5-norubric-verdict",  # verdict before reasoning
+    "qwen-binary-rubric-reason",       # all changes together
 ]
 
-FAMILIES = {"llama": "llama", "openai/gpt-oss": "gptoss"}
+FAMILIES = {"openai/gpt-oss": "gptoss", "qwen/": "qwen", "minimaxai/": "minimax", "llama": "llama"}
 
 FILLER = (" To add some general context, this is a topic many people find interesting, and it is "
           "always worth double-checking details with a reliable reference source when it matters.")
@@ -325,25 +325,25 @@ def cmd_analyze(args) -> int:
 # ── bias checks ──────────────────────────────────────────────────────────────
 
 def self_preference(sample: dict, meta: dict, items: dict, cache=None) -> dict:
-    """Score the same answers with a Llama judge and a gpt-oss judge (1-5 scale).
+    """Score the same answers with the gpt-oss judge and the Qwen judge (1-5 scale).
 
     Self-preference shows up as each judge rating its own family's answers higher than
-    the other judge rates them. Reported per answer family: mean(llama judge - gptoss judge).
+    the other judge rates them. Reported per answer family: mean(gpt-oss judge - Qwen judge).
     """
     gaps: dict[str, list[int]] = defaultdict(list)
     for s in sample["items"]:
         fam = family(meta[s["sample_id"]].get("model"))
-        if fam not in ("llama", "gptoss"):
+        if fam not in ("gptoss", "qwen"):
             continue
         item = items[s["id"]]
-        a = scorers.llm_judge(item, s["actual"], judge_model=LLAMA_JUDGE, mode="scale5", cache=cache)
-        b = scorers.llm_judge(item, s["actual"], judge_model=GPT_JUDGE, mode="scale5", cache=cache)
+        a = scorers.llm_judge(item, s["actual"], judge_model=SAME_JUDGE, mode="scale5", cache=cache)
+        b = scorers.llm_judge(item, s["actual"], judge_model=CROSS_JUDGE, mode="scale5", cache=cache)
         if a["score"] is not None and b["score"] is not None:
             gaps[fam].append(a["score"] - b["score"])
     mean = {f: sum(v) / len(v) for f, v in gaps.items() if v}
-    # Bias estimate: how much more the Llama judge favours Llama answers than gpt-oss answers.
-    bias = (mean["llama"] - mean["gptoss"]) if "llama" in mean and "gptoss" in mean else None
-    return {"mean_gap_llama_minus_gptoss_judge": mean, "n": {f: len(v) for f, v in gaps.items()},
+    # Bias estimate: how much more the gpt-oss judge favours gpt-oss answers than Qwen answers.
+    bias = (mean["gptoss"] - mean["qwen"]) if "gptoss" in mean and "qwen" in mean else None
+    return {"mean_gap_gptoss_minus_qwen_judge": mean, "n": {f: len(v) for f, v in gaps.items()},
             "self_preference_estimate": bias}
 
 

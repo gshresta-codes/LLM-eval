@@ -29,7 +29,7 @@ import config
 import eval_runner
 import scorers
 import systems
-from llm_client import AnswerCache
+from llm_client import AnswerCache, ModelUnavailable
 
 # Floor baselines must stay near zero. The floor may pass genuinely unanswerable items,
 # so its ceiling is the share of those items plus a margin.
@@ -211,7 +211,19 @@ def main(argv: list[str] | None = None) -> int:
     if not os.environ.get("GROQ_API_KEY"):
         print("GROQ_API_KEY is not set; the eval gate needs it.")
         return 1
-    code, report = run_gate(args)
+    try:
+        code, report = run_gate(args)
+    except ModelUnavailable as exc:
+        markdown = (f"# Eval regression gate\n\n**FAILED**: {exc}\n\n"
+                    "The provider no longer serves this model. Update `config.py` (and `systems.py` / "
+                    "`agreement.py` if they name it); `python check_models.py` lists every configured model "
+                    "and whether Groq still serves it.\n")
+        print(f"::error::{exc}")
+        print(markdown)
+        if args.summary:
+            with open(args.summary, "a", encoding="utf-8") as fh:
+                fh.write(markdown)
+        return 1
     markdown = render(report)
     print(markdown)
     if args.summary:

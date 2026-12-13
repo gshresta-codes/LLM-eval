@@ -117,7 +117,7 @@ def llm_judge(
     prompt = build_judge_prompt(item, actual, mode=mode, use_rubric=use_rubric,
                                 reasoning_first=reasoning_first)
     reply = chat(judge_model, [{"role": "user", "content": prompt}],
-                 temperature=0.0, max_tokens=300, cache=cache)
+                 temperature=0.0, max_tokens=1024, cache=cache)
     parsed = parse_judge_reply(reply.text, mode)
     score = parsed["score"]
 

@@ -361,9 +361,37 @@ class TestGateAndAgreement(FakeClientMixin, unittest.TestCase):
         self.assertIn("cached", buf.getvalue())
         self.assertEqual(verdicts.read_bytes(), before)
 
+    def test_agreement_bias_rate_limit_returns_3_and_writes_nothing(self):
+        sample = {"experiment": "x", "dataset": str(self.d / "dataset.json"),
+                  "items": [{"sample_id": f"s{n}", "id": i["id"], "actual": "Answer"}
+                            for n, i in enumerate(ITEMS)]}
+        (self.d / "sample.json").write_text(json.dumps(sample))
+        meta = {f"s{n}": {"system": "a", "model": "openai/gpt-oss-20b"} for n in range(len(ITEMS))}
+        (self.d / "sample_meta.json").write_text(json.dumps(meta))
+        replies = iter(["SCORE: 4", "SCORE: 4"])
+        self.use_fake(lambda kw: next(replies, RateLimited(retry_after=3600)))
+        buf = io.StringIO()
+        with contextlib.redirect_stdout(buf):
+            code = agreement.main(["--dir", str(self.d), "bias"])
+        self.assertEqual(code, 3)
+        self.assertIn("Re-run", buf.getvalue())
+        self.assertFalse((self.d / "bias.json").exists())
+        self.assertNotIn("Rate limit reached: Rate limit reached", buf.getvalue())
+
+    def test_model_probe_rate_limit_is_not_unavailable(self):
+        import check_models
+
+        self.use_fake(lambda kw: RateLimited(retry_after=3600))
+        rows = check_models.check({"qwen/qwen3.8-27b": ["config.JUDGE_MODEL"]}, {"qwen/qwen3.8-27b"})
+        check_models.probe(rows)
+        self.assertTrue(rows[0]["available"])
+        self.assertIn("not probed: rate limit reached", check_models.render(rows))
+        self.assertIn("All configured models are available", check_models.render(rows))
+
 
 ROOT = Path(__file__).resolve().parent.parent
 CHANGED_FILES = ["llm_client.py", "eval_runner.py", "run_experiments.py", "ci_gate.py", "agreement.py",
+                 "check_models.py", "scripts/sync_wiki.py",
                  "tests/test_harness.py", "tests/test_rate_limits.py"]
 
 

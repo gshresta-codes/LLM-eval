@@ -276,7 +276,7 @@ def main(argv: list[str] | None = None) -> int:
     try:
         return 0 if run_eval(cfg) is not None else 1
     except RateLimitExhausted as exc:
-        print(f"Rate limit reached: {exc}. Re-run the same command after the limit resets; "
+        print(f"{exc}. Re-run the same command after the limit resets; "
               "answers are cached.")
         return 3
 

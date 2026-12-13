@@ -8,7 +8,9 @@ When Groq's daily rate limit ran out partway through a run, the client retried f
 - **Runner (`eval_runner.py`).** `run_eval` re-raises `RateLimitExhausted` from both the answer call and the judge call, like `ModelUnavailable`, so no result file is written. Answers and verdicts from before the stop stay in the cache. Every row now has `error_kind`: `null`, `"model_error"` or `"scorer_error"`. `eval_runner.py` exits 3 on a rate limit.
 - **Experiments (`run_experiments.py`).** On a rate limit the experiment stops, writes `manifest.json` with `"complete": false`, `"stopped_at": {"system", "run_index", "error"}` and only the finished files, and exits with `EXIT_RATE_LIMITED = 3` after printing "Re-run the same command after the limit resets". A finished run writes `"complete": true, "stopped_at": null`. On resume, an existing file is skipped only if `is_complete` says so: a row with `error_kind` `"model_error"`/`"scorer_error"`, or an older row with no `error_kind` and no answer, makes the file be redone. `--keep-errors` keeps such files; `--force` still redoes everything. Cache keys are unchanged, so a re-run hits the cache for every completed call, and the `runs/` folders corrupted before this slice are repaired by re-running the original command.
 - **CI gate (`ci_gate.py`).** A rate limit prints `::error::...` and a summary block saying "**FAILED**: Groq rate limit reached" and "re-run the job after the limit resets; this is not a regression". It exits 1 as before, and writes neither `gate.json` nor the baseline.
-- **Agreement study (`agreement.py judge`).** A rate limit prints how to resume (cached verdicts make the re-run cheap) and exits 3. `judge_verdicts.json` is written only when every setup has finished, so no partial setup is saved.
+- **Agreement study (`agreement.py judge` and `bias`).** A rate limit prints how to resume (cached verdicts make the re-run cheap) and exits 3. `judge_verdicts.json` and `bias.json` are written only when everything has finished, so nothing partial is saved.
+- **Model check (`check_models.py --probe`).** A used-up quota no longer marks a model "not served": it stays available, with "not probed: rate limit reached" in the table.
+- **Wiki sync.** The generated Home page now describes the gpt-oss-120b question.
 
 ## Acceptance criteria
 
@@ -31,9 +33,9 @@ All in `tests/test_rate_limits.py`, offline with `FakeGroq`.
 | A13 | No unused imports in changed files (ruff is not installed locally, so an AST check stands in; ruff `E,F,W` runs in CI) | `test_a13_no_unused_imports_in_changed_files` |
 | A14 | README "How to run" covers exit code 3, resume and `--keep-errors`; this page names the tests and `Home.md` links it | `test_a14_readme_wiki_and_home` |
 
-`eval_runner.py` exiting 3 (Req 12) is covered by `test_req12_eval_runner_main_returns_3`.
+`eval_runner.py` exiting 3 (Req 12) is covered by `test_req12_eval_runner_main_returns_3`. Added after verification: `agreement.py bias` returns 3 and writes nothing (`test_agreement_bias_rate_limit_returns_3_and_writes_nothing`), and a rate-limited model probe is not reported as unavailable (`test_model_probe_rate_limit_is_not_unavailable`).
 
-Suite on this branch: 161 existing tests plus 24 new ones, 185 tests, OK.
+Suite on this branch: 161 existing tests plus 26 new ones, 187 tests, OK. Independent verification: PASS on A1–A14, including the original bug reproduced on `main` and repaired by re-running on this branch with `main`'s cache.
 
 ## Open points
 
@@ -43,4 +45,4 @@ Suite on this branch: 161 existing tests plus 24 new ones, 185 tests, OK.
 - **Files with `scorer_error` rows are redone on resume**, even if the error (for example a judge parse crash) will happen again. It is cheap; `--keep-errors` opts out.
 - **`summarize.py` does not warn when `manifest.complete` is false.** Summarising a stopped experiment shows only the files finished so far.
 - **`agreement.py judge` saves nothing until every setup finishes.** The cache makes the re-run cheap; saving per setup was not needed.
-- **The `bias` subcommand** does not catch `RateLimitExhausted`; it will stop with a traceback, and a re-run uses the cache.
+- **`complete: true` can include kept errors.** With `--keep-errors`, or when an item fails every time (for example a 400), the manifest still says `complete: true`. Check `error_kind` in the result files, or add a `has_errors` flag later.

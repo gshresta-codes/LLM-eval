@@ -227,7 +227,7 @@ def main(argv: list[str] | None = None) -> int:
         print(f"Stopped: {exc}. Run `python check_models.py` to see which configured models Groq serves.")
         return 1
     except RateLimitExhausted as exc:
-        print(f"Rate limit reached: {exc}. Re-run the same command after the limit resets; "
+        print(f"{exc}. Re-run the same command after the limit resets; "
               "finished files are kept, answers are cached.")
         return EXIT_RATE_LIMITED
     return 0

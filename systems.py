@@ -68,15 +68,25 @@ def floor_answers(item_ids: list[str]) -> dict[str, str]:
     return {i: FLOOR_ANSWER for i in item_ids}
 
 
-def shuffled_answers(source: dict[str, str], seed: int = 0) -> dict[str, str]:
-    """Give every item another item's answer (a derangement: nobody keeps their own)."""
-    ids = sorted(source)
-    if len(ids) < 2:
-        raise ValueError("need at least 2 answers to shuffle")
-    order = ids[:]
-    random.Random(seed).shuffle(order)
+def shuffled_answers(source: dict[str, str], seed: int = 0,
+                     declined_ids: set[str] | None = None) -> dict[str, str]:
+    """Give every item another item's answer (a derangement: nobody keeps their own).
+
+    Items in `declined_ids` (where "I don't know" is right) only receive answers from
+    answerable items, since refusals swapped between them would still be correct.
+    """
+    declined_ids = declined_ids or set()
+    answerable = sorted(i for i in source if i not in declined_ids)
+    if len(answerable) < 2:
+        raise ValueError("need at least 2 answerable answers to shuffle")
+    rng = random.Random(seed)
+    order = answerable[:]
+    rng.shuffle(order)
     # Pair each id with the next one in the shuffled cycle: no fixed points.
-    return {order[i]: source[order[(i + 1) % len(order)]] for i in range(len(order))}
+    out = {order[i]: source[order[(i + 1) % len(order)]] for i in range(len(order))}
+    for n, item_id in enumerate(sorted(i for i in source if i in declined_ids)):
+        out[item_id] = source[order[n % len(order)]]
+    return out
 
 
 def run_order(systems: list[System]) -> list[System]:

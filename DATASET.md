@@ -3,10 +3,10 @@
 ## Purpose
 
 `dataset.json` is the evaluation set for this project. The original set had 20
-easy trivia questions, and a 70B model got nearly all of them right, so it could
+easy trivia questions, and a 70B model (Llama 3.3, since retired by Groq) got nearly all of them right, so it could
 not tell models apart. Version 2 has 240 items in 8 slices of 30. Each item has a
 rubric and a recorded source, and each is assigned to a dev or test split.
-The target is a strong (~70B) model passing roughly 70-85% overall, with the
+The target is a strong model (the reference, gpt-oss-120b) passing roughly 70-85% overall, with the
 hard slices leaving room to see differences between models and between prompt
 and judge configurations.
 

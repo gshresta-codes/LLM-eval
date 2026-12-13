@@ -9,6 +9,7 @@ from __future__ import annotations
 import hashlib
 import json
 import os
+import re
 import time
 from dataclasses import asdict, dataclass
 from pathlib import Path
@@ -34,6 +35,34 @@ def set_client(client):
     """Swap in a client (tests inject a fake; None resets to the real one)."""
     global _client
     _client = client
+
+
+class ModelUnavailable(RuntimeError):
+    """The provider does not serve this model (retired, renamed or no access)."""
+
+    def __init__(self, model: str, detail: str = ""):
+        super().__init__(f"Model '{model}' is not available on Groq: {detail}".rstrip(": "))
+        self.model = model
+
+
+def _is_model_unavailable(exc: Exception) -> bool:
+    status = getattr(exc, "status_code", None)
+    text = str(exc)
+    return status == 404 or "model_not_found" in text
+
+
+# Closed reasoning blocks, and one cut off by the token limit (no closing tag).
+_THINK = re.compile(r"<think>.*?(?:</think>\s*|\Z)", re.S)
+
+
+def model_params(model: str) -> dict:
+    """Per-model request parameters from config.MODEL_PARAMS (matched by id prefix)."""
+    import config
+
+    for prefix, params in getattr(config, "MODEL_PARAMS", {}).items():
+        if model.startswith(prefix):
+            return dict(params)
+    return {}
 
 
 @dataclass
@@ -103,17 +132,20 @@ def chat(
     max_tokens: int = 512,
     cache: AnswerCache | None = None,
     cache_salt: str = "",
+    params: dict | None = None,
     sleep=time.sleep,
 ) -> ChatResult:
     """One chat completion, with cache lookup and retry on rate limits / transient errors.
 
     `cache_salt` separates repeated runs of the same config (e.g. run 1, 2, 3 for the
-    stability check) so they do not all come back from the cache.
+    stability check) so they do not all come back from the cache. `params` adds or overrides
+    the per-model request parameters from config.MODEL_PARAMS (e.g. reasoning_effort).
     """
+    extra = {**model_params(model), **(params or {})}
     key = None
     if cache is not None:
         key = cache_key(model=model, messages=messages, temperature=temperature,
-                        max_tokens=max_tokens, salt=cache_salt)
+                        max_tokens=max_tokens, salt=cache_salt, **({"params": extra} if extra else {}))
         hit = cache.get(key)
         if hit is not None:
             return hit
@@ -126,9 +158,12 @@ def chat(
                 messages=messages,
                 temperature=temperature,
                 max_tokens=max_tokens,
+                **extra,
             )
             break
         except Exception as exc:  # noqa: BLE001 - SDK raises many types; filtered below
+            if _is_model_unavailable(exc):
+                raise ModelUnavailable(model, str(exc)) from exc
             if attempt == MAX_ATTEMPTS or not _is_retryable(exc):
                 raise
             delay = _retry_after(exc) or BASE_DELAY_S * 2 ** (attempt - 1)
@@ -137,7 +172,7 @@ def chat(
     latency_ms = round((time.perf_counter() - t0) * 1000)
     usage = getattr(response, "usage", None)
     result = ChatResult(
-        text=(response.choices[0].message.content or "").strip(),
+        text=_THINK.sub("", response.choices[0].message.content or "").strip(),
         latency_ms=latency_ms,
         prompt_tokens=getattr(usage, "prompt_tokens", None),
         completion_tokens=getattr(usage, "completion_tokens", None),

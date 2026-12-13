@@ -8,8 +8,8 @@ Decision rule: ship the candidate (the cheaper model/prompt) if it meets every b
 below; otherwise keep the reference and report which bar blocked it.
 """
 
-CANDIDATE = "llama8b-cautious-fewshot"   # the cheaper system we hope to ship
-REFERENCE = "llama70b-default"           # today's system
+CANDIDATE = "gptoss20b-cautious-fewshot"   # the cheaper system we hope to ship
+REFERENCE = "gptoss120b-default"           # today's system
 
 BARS = {
     # Candidate pass rate within this many points of the reference ...

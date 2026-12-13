@@ -3,7 +3,7 @@
 
     python run_experiments.py --dry-run                         # plan + API call estimate
     python run_experiments.py --split test --runs 3             # all 8 systems
-    python run_experiments.py --systems llama8b-minimal llama70b-default --runs 1 --split dev
+    python run_experiments.py --systems gptoss20b-minimal gptoss120b-default --runs 1 --split dev
     python run_experiments.py --ablations all --runs 3
 
 One result file per system and run lands in runs/<experiment>/<system>__run<N>.json, plus
@@ -181,7 +181,13 @@ def main(argv: list[str] | None = None) -> int:
     if not args.dry_run and not os.environ.get("GROQ_API_KEY"):
         print("GROQ_API_KEY environment variable not set (use --dry-run to plan without it).")
         return 1
-    run_experiment(args)
+    from llm_client import ModelUnavailable
+
+    try:
+        run_experiment(args)
+    except ModelUnavailable as exc:
+        print(f"Stopped: {exc}. Run `python check_models.py` to see which configured models Groq serves.")
+        return 1
     return 0
 
 

@@ -1,0 +1,37 @@
+# Weekly check that Groq still serves every model named in config.py, systems.py and
+# agreement.py. Fails (and lists the missing models in the job summary) when one is retired.
+# --probe also sends each model a 1-token request with its parameters (1 + one call per model).
+# Also runs on PRs that change which models are used.
+name: Model availability
+
+on:
+  schedule:
+    - cron: "0 8 * * 1"   # Mondays 08:00 UTC, an hour before the drift check
+  pull_request:
+    paths:
+      - config.py
+      - systems.py
+      - agreement.py
+      - check_models.py
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  models:
+    # Fork PRs get no secrets; skip instead of failing.
+    if: github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    env:
+      GROQ_API_KEY: ${{ secrets.GROQ_API_KEY }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+      - run: pip install -r requirements.txt
+      - name: Check configured models against Groq
+        run: python check_models.py --probe

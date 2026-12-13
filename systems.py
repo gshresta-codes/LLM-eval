@@ -9,7 +9,7 @@ from __future__ import annotations
 import random
 from dataclasses import dataclass, field
 
-REFERENCE = "llama70b-default"
+REFERENCE = "gptoss120b-default"
 FLOOR_ANSWER = "I don't know."
 
 
@@ -30,15 +30,16 @@ SYSTEMS: list[System] = [
            kind="floor"),
     System("shuffled", "Floor: real reference answers matched to the wrong questions",
            kind="shuffled", source=REFERENCE),
-    System("llama8b-minimal", "Cheap small model, minimal prompt",
-           model="llama-3.1-8b-instant", prompt="minimal"),
-    System("gptoss20b", "Different family, mid size", model="openai/gpt-oss-20b"),
-    System(REFERENCE, "Today's system, the reference", model="llama-3.3-70b-versatile"),
-    System("gptoss120b", "Strongest available ceiling", model="openai/gpt-oss-120b"),
-    System("llama70b-cautious", "Prompt variant: say I don't know, check premises",
-           model="llama-3.3-70b-versatile", prompt="cautious"),
-    System("llama8b-cautious-fewshot", "Can prompting close the size gap?",
-           model="llama-3.1-8b-instant", prompt="cautious", few_shot=True),
+    System("gptoss20b-minimal", "Cheap small model, minimal prompt",
+           model="openai/gpt-oss-20b", prompt="minimal"),
+    System("qwen27b", "Different family, mid size (Groq preview model)", model="qwen/qwen3.8-27b"),
+    System(REFERENCE, "Today's system, the reference", model="openai/gpt-oss-120b"),
+    System("gptoss120b-high", "Ceiling: the reference model at high reasoning effort",
+           model="openai/gpt-oss-120b", overrides={"reasoning_effort": "high", "max_tokens": 4096}),
+    System("gptoss120b-cautious", "Prompt variant: say I don't know, check premises",
+           model="openai/gpt-oss-120b", prompt="cautious"),
+    System("gptoss20b-cautious-fewshot", "Can prompting close the size gap?",
+           model="openai/gpt-oss-20b", prompt="cautious", few_shot=True),
 ]
 
 # Ablations run on the reference system. The judge swap and the pass-threshold sweep
@@ -46,13 +47,13 @@ SYSTEMS: list[System] = [
 # sweep is computed from saved 1-5 scores.
 ABLATIONS: list[System] = [
     System("abl-temp0.7", "Temperature 0.7 (compare spread over 3 runs with temperature 0)",
-           model="llama-3.3-70b-versatile", overrides={"temperature": 0.7}),
-    System("abl-max128", "Max tokens 128: does truncation hurt explanation slices?",
-           model="llama-3.3-70b-versatile", overrides={"max_tokens": 128}),
+           model="openai/gpt-oss-120b", overrides={"temperature": 0.7}),
+    System("abl-max256", "Max tokens 256: does truncation hurt explanation slices?",
+           model="openai/gpt-oss-120b", overrides={"max_tokens": 256}),
     System("abl-no-prompt", "System prompt removed: what does the prompt buy?",
-           model="llama-3.3-70b-versatile", prompt="none"),
-    System("abl-judge-swap", "Same answers re-scored by a cross-family judge",
-           model="llama-3.3-70b-versatile", overrides={"judge_model": "openai/gpt-oss-120b"}),
+           model="openai/gpt-oss-120b", prompt="none"),
+    System("abl-judge-swap", "Same answers re-scored by a same-family judge (gpt-oss-120b)",
+           model="openai/gpt-oss-120b", overrides={"judge_model": "openai/gpt-oss-120b"}),
 ]
 
 BY_ID = {s.id: s for s in SYSTEMS + ABLATIONS}

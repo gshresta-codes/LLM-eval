@@ -2,6 +2,7 @@
 """Check that Groq still serves every model this project names.
 
     python check_models.py            # table of configured models; exit 1 if any is gone
+    python check_models.py --probe    # also send each model a 1-token request with its params
     python check_models.py --json     # machine-readable
 
 Models are collected from config.py (target and judges), systems.py (systems and
@@ -51,20 +52,41 @@ def check(configured: dict[str, list[str]], served: set[str]) -> list[dict]:
     return [{"model": m, "available": m in served, "used_by": where} for m, where in configured.items()]
 
 
+def probe(rows: list[dict]) -> None:
+    """Send each served model a 1-token request with its MODEL_PARAMS (e.g. reasoning_effort).
+
+    A model can still be listed yet reject a parameter we send; that would make every judge
+    call a "scorer error" instead of failing fast, so the weekly check catches it here.
+    """
+    from llm_client import chat
+
+    for r in rows:
+        if not r["available"]:
+            continue
+        try:
+            chat(r["model"], [{"role": "user", "content": "Say OK."}], max_tokens=16, cache=None,
+                 sleep=lambda s: None)
+        except Exception as exc:  # noqa: BLE001 - report whatever the provider said
+            r["available"] = False
+            r["error"] = str(exc)[:200]
+
+
 def render(rows: list[dict]) -> str:
     missing = [r for r in rows if not r["available"]]
     head = ("**All configured models are available on Groq.**" if not missing else
-            f"**{len(missing)} configured model(s) are no longer available on Groq.** Replace them in "
+            f"**{len(missing)} configured model(s) are not usable on Groq.** Replace them in "
             "config.py / systems.py / agreement.py; see console.groq.com/docs/deprecations for successors.")
     lines = ["# Model availability", "", head, "", "| Model | Available | Used by |", "| --- | --- | --- |"]
     for r in rows:
-        lines.append(f"| `{r['model']}` | {'yes' if r['available'] else '**NO**'} | {', '.join(r['used_by'])} |")
+        status = "yes" if r["available"] else ("**NO** (" + r["error"] + ")" if r.get("error") else "**NO**")
+        lines.append(f"| `{r['model']}` | {status} | {', '.join(r['used_by'])} |")
     return "\n".join(lines) + "\n"
 
 
 def main(argv: list[str] | None = None) -> int:
     p = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     p.add_argument("--json", action="store_true")
+    p.add_argument("--probe", action="store_true", help="Also send each model a 1-token request")
     p.add_argument("--summary", default=os.environ.get("GITHUB_STEP_SUMMARY"),
                    help="Append the markdown report here")
     args = p.parse_args(argv)
@@ -72,6 +94,8 @@ def main(argv: list[str] | None = None) -> int:
         print("GROQ_API_KEY is not set; the model check needs it.")
         return 1
     rows = check(configured_models(), served_models())
+    if args.probe:
+        probe(rows)
     if args.json:
         print(json.dumps(rows, indent=2))
     else:

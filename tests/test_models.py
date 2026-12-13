@@ -61,6 +61,15 @@ class TestClient(FakeClientMixin, unittest.TestCase):
         self.assertEqual(fake.calls[1]["reasoning_effort"], "none")
         self.assertNotIn("reasoning_effort", fake.calls[2])
 
+    def test_unclosed_think_block_stripped(self):
+        self.use_fake(["<think>reasoning cut off by the token lim"])
+        self.assertEqual(llm_client.chat("minimaxai/minimax-m2.7", []).text, "")
+
+    def test_minimax_hides_reasoning(self):
+        fake = self.use_fake(["a"])
+        llm_client.chat("minimaxai/minimax-m2.7", [])
+        self.assertEqual(fake.calls[0]["reasoning_format"], "hidden")
+
     def test_think_tags_stripped(self):
         self.use_fake(["<think>\nlet me reason\n</think>\n\nREASON: ok\nSCORE: 4"])
         self.assertEqual(llm_client.chat("qwen/qwen3.8-27b", []).text, "REASON: ok\nSCORE: 4")
@@ -108,7 +117,7 @@ class TestCheckModels(unittest.TestCase):
         rows = check_models.check(configured, {"a"})
         self.assertEqual([(r["model"], r["available"]) for r in rows], [("a", True), ("b", False)])
         text = check_models.render(rows)
-        self.assertIn("1 configured model(s) are no longer available", text)
+        self.assertIn("1 configured model(s) are not usable", text)
         self.assertIn("| `b` | **NO** | systems:x |", text)
 
     def test_every_configured_model_has_a_user(self):
@@ -131,10 +140,38 @@ class TestCheckModels(unittest.TestCase):
         self.assertEqual(code, 1)
         self.assertIn("::error::Model qwen/qwen3.8-27b", out)
 
+    def test_probe_flags_rejected_params(self):
+        class BadRequest(Exception):
+            status_code = 400
+
+        def reply(kw):
+            if kw["model"] == "qwen/qwen3.8-27b":
+                raise BadRequest("reasoning_effort 'none' is not supported")
+            return "OK"
+        llm_client.set_client(FakeGroq(reply))
+        self.addCleanup(llm_client.set_client, None)
+        rows = check_models.check({"qwen/qwen3.8-27b": ["j"], "openai/gpt-oss-20b": ["s"]},
+                                  {"qwen/qwen3.8-27b", "openai/gpt-oss-20b"})
+        check_models.probe(rows)
+        self.assertEqual([r["available"] for r in rows], [False, True])
+        self.assertIn("not supported", check_models.render(rows))
+
+    def test_run_experiments_exits_on_unavailable_model(self):
+        import run_experiments
+
+        llm_client.set_client(FakeGroq([GONE] * 3))
+        self.addCleanup(llm_client.set_client, None)
+        with tempfile.TemporaryDirectory() as d, mock.patch.dict("os.environ", {"GROQ_API_KEY": "x"}), \
+                redirect_stdout(io.StringIO()) as out:
+            code = run_experiments.main(["--systems", "gptoss20b-minimal", "--runs", "1", "--split", "dev",
+                                         "--out-dir", d, "--no-cache"])
+        self.assertEqual(code, 1)
+        self.assertIn("Stopped: Model 'openai/gpt-oss-20b'", out.getvalue())
+
     def test_weekly_workflow(self):
         wf = (ROOT / ".github" / "workflows" / "model-check.yml").read_text()
         self.assertIn('cron: "0 8 * * 1"', wf)
-        self.assertIn("python check_models.py", wf)
+        self.assertIn("python check_models.py --probe", wf)
         self.assertIn("secrets.GROQ_API_KEY", wf)
 
 

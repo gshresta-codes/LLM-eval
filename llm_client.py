@@ -48,10 +48,11 @@ class ModelUnavailable(RuntimeError):
 def _is_model_unavailable(exc: Exception) -> bool:
     status = getattr(exc, "status_code", None)
     text = str(exc)
-    return status == 404 or "model_not_found" in text or "does not exist" in text
+    return status == 404 or "model_not_found" in text
 
 
-_THINK = re.compile(r"<think>.*?</think>\s*", re.S)
+# Closed reasoning blocks, and one cut off by the token limit (no closing tag).
+_THINK = re.compile(r"<think>.*?(?:</think>\s*|\Z)", re.S)
 
 
 def model_params(model: str) -> dict:

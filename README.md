@@ -75,8 +75,12 @@ leakage for TruthfulQA items, English only, canada.ca figures date from December
 | gptoss120b-cautious | 120B with a prompt that checks premises and admits uncertainty |
 | gptoss20b-cautious-fewshot | 20B with the cautious prompt and 2 examples (the candidate) |
 
-Ablations on the reference: temperature 0.7, max tokens 128, no system prompt, a
-cross-family judge, and pass thresholds 3, 4 and 5.
+Ablations on the reference: temperature 0.7, max tokens 256, no system prompt, a
+same-family judge (gpt-oss-120b), and pass thresholds 3, 4 and 5.
+
+The default judge (Qwen 3.8 27B) is from a different family than the reference and the
+candidate, but it is the same model as the `qwen27b` system, so that one row may carry
+self-preference; read it alongside the same-family judge ablation.
 
 ## Results
 

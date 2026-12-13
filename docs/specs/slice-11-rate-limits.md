@@ -54,7 +54,7 @@ All tests run offline with `tests.fakes.FakeGroq` in the new file `tests/test_ra
 1. **11a Client**: `llm_client.py`, `tests/test_rate_limits.py` (A1-A4), `tests/test_harness.py`. Check: A1-A4 and the full suite. ✅
 2. **11b Runner**: `eval_runner.py`, tests A5 and A6. Check: A5, A6 and the full suite. ✅
 3. **11c Experiments resume**: `run_experiments.py`, tests A7-A9. Check: A7-A9. ✅
-4. **11d Gate and agreement**: `ci_gate.py`, `agreement.py`, tests A10 and A11. Check: A10, A11.
+4. **11d Gate and agreement**: `ci_gate.py`, `agreement.py`, tests A10 and A11. Check: A10, A11. ✅
 5. **11e Docs**: `README.md`, `docs/wiki/Slice-11-Rate-Limits.md`, `docs/wiki/Home.md`. Check: A12-A14.
 
 These can also ship as one PR, but each step should pass on its own.

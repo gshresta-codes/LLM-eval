@@ -26,7 +26,7 @@ from pathlib import Path
 
 import config
 import scorers
-from llm_client import AnswerCache
+from llm_client import AnswerCache, RateLimitExhausted
 from metrics import (
     cohen_kappa,
     confusion_matrix,
@@ -232,7 +232,14 @@ def cmd_judge(args) -> int:
     if unknown:
         raise SystemExit(f"Unknown setups {unknown}. Choose from: {sorted(SETUPS)}")
     existing = _read(out / "judge_verdicts.json", {})
-    existing.update(judge_sample(sample, items, names, cache=AnswerCache()))
+    try:
+        verdicts = judge_sample(sample, items, names, cache=AnswerCache())
+    except RateLimitExhausted as exc:
+        # Nothing is written: judge_verdicts.json stays as it was, with no partial setup.
+        print(f"Rate limit reached: {exc}. Re-run the same command after the limit resets; "
+              "verdicts obtained so far are cached, so the re-run is cheap.")
+        return 3
+    existing.update(verdicts)
     _write(out / "judge_verdicts.json", existing)
     return 0
 

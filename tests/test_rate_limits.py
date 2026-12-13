@@ -14,6 +14,8 @@ from pathlib import Path
 from types import SimpleNamespace
 from unittest import mock
 
+import agreement
+import ci_gate
 import eval_runner
 import llm_client
 import run_experiments
@@ -305,6 +307,58 @@ class TestExperimentResume(TempDirMixin, FakeClientMixin, unittest.TestCase):
             {"results": [ok, {"actual": None, "error_kind": "model_error"}]}))
         self.assertFalse(run_experiments.is_complete(
             {"results": [ok, {"actual": "a", "error_kind": "scorer_error"}]}))
+
+
+class TestGateAndAgreement(FakeClientMixin, unittest.TestCase):
+    def setUp(self):
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        self.d = Path(tmp.name)
+        (self.d / "dataset.json").write_text(json.dumps(
+            [{**i, "split": "dev", "must_include": [i["expected"]]} for i in ITEMS]))
+        cache_dir = self.d / "cache"
+        for target in ("eval_runner.AnswerCache", "agreement.AnswerCache"):
+            patcher = mock.patch(target, lambda: llm_client.AnswerCache(cache_dir))
+            patcher.start()
+            self.addCleanup(patcher.stop)
+
+    def test_a10_ci_gate_rate_limit_fails_without_gate_json(self):
+        self.use_fake(lambda kw: RateLimited(retry_after=3600))
+        baseline = self.d / "baseline.json"
+        summary = self.d / "summary.md"
+        buf = io.StringIO()
+        with mock.patch.dict(os.environ, {"GROQ_API_KEY": "test"}), contextlib.redirect_stdout(buf):
+            code = ci_gate.main([
+                "--dataset", str(self.d / "dataset.json"), "--canaries", str(self.d / "none.json"),
+                "--baseline", str(baseline), "--out-dir", str(self.d / "out"),
+                "--summary", str(summary), "--update-baseline"])
+        self.assertEqual(code, 1)
+        out = buf.getvalue()
+        self.assertIn("::error::", out)
+        self.assertIn("rate limit", out.lower())
+        self.assertIn("**FAILED**: Groq rate limit reached", out)
+        self.assertIn("not a regression", summary.read_text())
+        self.assertFalse((self.d / "out" / "gate.json").exists())
+        self.assertFalse(baseline.exists())
+
+    def test_a11_agreement_judge_rate_limit_leaves_verdicts_unchanged(self):
+        sample = {"experiment": "x", "dataset": str(self.d / "dataset.json"),
+                  "items": [{"sample_id": f"s{n}", "id": i["id"], "actual": "Answer"}
+                            for n, i in enumerate(ITEMS)]}
+        (self.d / "sample.json").write_text(json.dumps(sample))
+        verdicts = self.d / "judge_verdicts.json"
+        verdicts.write_text('{"earlier-setup": {"s0": {"passed": true}}}\n')
+        before = verdicts.read_bytes()
+        # The first setup finishes two items, then the limit runs out.
+        replies = iter([JUDGE_OK, JUDGE_OK])
+        self.use_fake(lambda kw: next(replies, RateLimited(retry_after=3600)))
+        buf = io.StringIO()
+        with contextlib.redirect_stdout(buf):
+            code = agreement.main(["--dir", str(self.d), "judge"])
+        self.assertEqual(code, 3)
+        self.assertIn("Re-run", buf.getvalue())
+        self.assertIn("cached", buf.getvalue())
+        self.assertEqual(verdicts.read_bytes(), before)
 
 
 if __name__ == "__main__":

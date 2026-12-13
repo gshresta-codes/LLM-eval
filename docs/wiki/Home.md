@@ -1,6 +1,6 @@
 # LLM-eval
 
-Can a cheaper model, or a stricter prompt, replace Llama 3.3 70B for a Q&A assistant? And can an LLM judge replace manual review? This wiki documents how the project was rebuilt to answer those questions, one slice per pull request.
+Can a cheaper model, or a stricter prompt, replace gpt-oss-120b for a Q&A assistant? And can an LLM judge replace manual review? This wiki documents how the project was rebuilt to answer those questions, one slice per pull request.
 
 - Slice 0: [[Foundation|Slice-0-Foundation]] (Cleanup and test setup)
 - Slice 1: [[Harness fixes|Slice-1-Harness]] (Week 1)
@@ -12,5 +12,6 @@ Can a cheaper model, or a stricter prompt, replace Llama 3.3 70B for a Q&A assis
 - Slice 7: [[Error analysis|Slice-7-Errors]] (Failure categories)
 - Slice 8: [[Dataset and scorer integration|Slice-8-Integration]] (Making the parallel slices agree)
 - Slice 9: [[README rewrite|Slice-9-README]] (Week 5)
+- Slice 10: [[Model migration and weekly model check|Slice-10-Models]] (Groq retired the Llama models)
 
 Each page lists what changed, the acceptance criteria and the tests that check them.

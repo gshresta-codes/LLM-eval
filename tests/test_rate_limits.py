@@ -4,11 +4,26 @@ Every test runs offline with tests.fakes.FakeGroq. Test names carry the acceptan
 criterion they cover (a1 ... a11) so the wiki page can cite them.
 """
 
+import contextlib
+import io
+import json
+import os
+import tempfile
 import unittest
+from pathlib import Path
 from types import SimpleNamespace
+from unittest import mock
 
+import eval_runner
 import llm_client
 from tests.fakes import FakeGroq
+
+ITEMS = [
+    {"id": f"q{i}", "slice": "easy_factual", "split": "test", "input": f"Question {i}?",
+     "expected": f"Answer{i}", "tags": []}
+    for i in range(1, 6)
+]
+JUDGE_OK = "REASON: matches\nVERDICT: CORRECT"
 
 
 class RateLimited(Exception):
@@ -94,6 +109,84 @@ class TestClientRateLimits(FakeClientMixin, unittest.TestCase):
             llm_client.chat("m", [], sleep=lambda s: None)
         self.assertNotIsInstance(ctx.exception, llm_client.RateLimitExhausted)
         self.assertEqual(len(fake.calls), 5)
+
+
+class TempDirMixin:
+    """A temp folder with a dataset and an isolated answer cache (never the repo's .cache/)."""
+
+    def setUp(self):
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        self.dir = Path(tmp.name)
+        self.dataset = self.dir / "dataset.json"
+        self.dataset.write_text(json.dumps(ITEMS))
+        cache_dir = self.dir / "cache"
+        patcher = mock.patch("eval_runner.AnswerCache", lambda: llm_client.AnswerCache(cache_dir))
+        patcher.start()
+        self.addCleanup(patcher.stop)
+
+
+def is_answer_call(kw) -> bool:
+    return "VERDICT" not in kw["messages"][-1]["content"]
+
+
+class TestRunnerRateLimits(TempDirMixin, FakeClientMixin, unittest.TestCase):
+    def cfg(self, **kw):
+        base = dict(dataset=str(self.dataset), out=str(self.dir / "r.json"), scorer="exact_match")
+        base.update(kw)
+        return eval_runner.RunConfig(**base)
+
+    def test_a5_answer_rate_limit_stops_run_without_result_file(self):
+        def reply(kw):
+            if "Question 3" in kw["messages"][-1]["content"]:
+                return RateLimited(retry_after=3600)
+            return "Answer"
+        fake = self.use_fake(reply)
+        with self.assertRaises(llm_client.RateLimitExhausted):
+            eval_runner.run_eval(self.cfg(), quiet=True)
+        self.assertFalse((self.dir / "r.json").exists())
+        self.assertEqual(len(fake.calls), 3)
+        # Answers from before the stop stay cached: a re-run makes no call for q1, q2.
+        fake2 = self.use_fake(lambda kw: "Answer")
+        out = eval_runner.run_eval(self.cfg(), quiet=True)
+        self.assertEqual([r["cached"] for r in out["results"]], [True, True, False, False, False])
+        self.assertEqual(len(fake2.calls), 3)
+
+    def test_a5_judge_rate_limit_stops_run_without_result_file(self):
+        def reply(kw):
+            return "Answer" if is_answer_call(kw) else RateLimited(retry_after=3600)
+        self.use_fake(reply)
+        with self.assertRaises(llm_client.RateLimitExhausted):
+            eval_runner.run_eval(self.cfg(scorer="llm_judge", judge_mode="binary"), quiet=True)
+        self.assertFalse((self.dir / "r.json").exists())
+
+    def test_a6_error_kind_on_rows(self):
+        def reply(kw):
+            if "Question 2" in kw["messages"][-1]["content"]:
+                return ValueError("bad request")
+            return "Answer1"
+        self.use_fake(reply)
+        out = eval_runner.run_eval(self.cfg(), quiet=True)
+        kinds = {r["id"]: r["error_kind"] for r in out["results"]}
+        self.assertEqual(kinds, {"q1": None, "q2": "model_error", "q3": None, "q4": None, "q5": None})
+        saved = json.loads((self.dir / "r.json").read_text())
+        self.assertEqual(saved["results"][1]["error_kind"], "model_error")
+
+    def test_a6_scorer_exception_gives_scorer_error(self):
+        self.use_fake(lambda kw: "Answer")
+        with mock.patch("eval_runner.scorers.score", side_effect=RuntimeError("parse crash")):
+            out = eval_runner.run_eval(self.cfg(), quiet=True)
+        self.assertEqual({r["error_kind"] for r in out["results"]}, {"scorer_error"})
+
+    def test_req12_eval_runner_main_returns_3(self):
+        self.use_fake([RateLimited(retry_after=3600)])
+        buf = io.StringIO()
+        with mock.patch.dict(os.environ, {"GROQ_API_KEY": "test"}), contextlib.redirect_stdout(buf):
+            code = eval_runner.main(["--dataset", str(self.dataset), "--scorer", "exact_match",
+                                     "--out", str(self.dir / "r.json")])
+        self.assertEqual(code, 3)
+        self.assertIn("Rate limit reached", buf.getvalue())
+        self.assertFalse((self.dir / "r.json").exists())
 
 
 if __name__ == "__main__":

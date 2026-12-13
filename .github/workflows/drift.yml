@@ -1,0 +1,47 @@
+# Job 3 of 3: weekly drift check. Full test set on the reference config, compared with the
+# previous successful weekly run (or baselines/test.json the first time). About 500 API calls.
+name: Weekly drift check
+
+on:
+  schedule:
+    - cron: "0 9 * * 1"   # Mondays 09:00 UTC
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  actions: read
+
+jobs:
+  drift:
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    env:
+      GROQ_API_KEY: ${{ secrets.GROQ_API_KEY }}
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+      - run: pip install -r requirements.txt
+      - name: Fetch last week's results
+        run: |
+          mkdir -p prev
+          run_id=$(gh run list --workflow drift.yml --status success --limit 1 --json databaseId --jq '.[0].databaseId' || true)
+          if [ -n "$run_id" ] && gh run download "$run_id" --name drift-results --dir prev; then
+            echo "BASELINE=prev/test.json" >> "$GITHUB_ENV"
+          else
+            echo "No previous weekly run; using baselines/test.json if present."
+            echo "BASELINE=baselines/test.json" >> "$GITHUB_ENV"
+          fi
+      - name: Run drift check
+        # No cache: the point is to see what the provider's model does this week.
+        run: python ci_gate.py --split test --baseline "$BASELINE" --no-cache
+      - name: Upload results (charted over time)
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: drift-results
+          path: runs/ci/
+          retention-days: 90

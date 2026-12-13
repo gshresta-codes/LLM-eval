@@ -1,0 +1,73 @@
+# Job 2 of 3: eval regression gate. Runs the 40-item dev set at temperature 0 against the
+# committed baseline (baselines/dev.json) when a change can move quality, plus judge canaries.
+# About 110 API calls; cached answers are reused when model, prompt and question are unchanged.
+# "gate" is a required check on main: it runs on every PR and is skipped (= passes) when no
+# file that can move quality changed.
+name: Eval regression gate
+
+on:
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: eval-gate-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  # Runs on every PR so the required "gate" check always reports. When none of these files
+  # changed, "gate" is skipped, and GitHub counts a skipped required check as passing.
+  changes:
+    runs-on: ubuntu-latest
+    outputs:
+      run: ${{ steps.diff.outputs.run }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - id: diff
+        env:
+          EVENT: ${{ github.event_name }}
+          BASE: ${{ github.event.pull_request.base.sha }}
+          HEAD: ${{ github.event.pull_request.head.sha }}
+        run: |
+          if [ "$EVENT" != "pull_request" ]; then echo "run=true" >> "$GITHUB_OUTPUT"; exit 0; fi
+          changed=$(git diff --name-only "$BASE...$HEAD")
+          echo "$changed"
+          if echo "$changed" | grep -Eq '^(prompts\.py|config\.py|scorers\.py|llm_client\.py|eval_runner\.py|ci_gate\.py|checks\.py|dataset\.json|canaries\.json|baselines/|\.github/workflows/eval-gate\.yml)'; then
+            echo "run=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "run=false" >> "$GITHUB_OUTPUT"
+          fi
+
+  gate:
+    needs: changes
+    # Fork PRs get no secrets, so the gate cannot run there; skip instead of failing.
+    if: needs.changes.outputs.run == 'true' && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository)
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    env:
+      GROQ_API_KEY: ${{ secrets.GROQ_API_KEY }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+      - run: pip install -r requirements.txt
+      - name: Restore answer cache
+        uses: actions/cache@v4
+        with:
+          path: .cache/answers
+          key: answers-${{ hashFiles('prompts.py', 'config.py', 'scorers.py', 'dataset.json', 'canaries.json') }}
+          restore-keys: answers-
+      - name: Run gate
+        run: python ci_gate.py --split dev
+      - name: Upload results
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: eval-gate-results
+          path: runs/ci/

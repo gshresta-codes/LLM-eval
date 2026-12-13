@@ -1,0 +1,59 @@
+# Weekly check that Groq still serves every model named in config.py, systems.py and
+# agreement.py. Fails (and lists the missing models in the job summary) when one is retired.
+# --probe also sends each model a 1-token request with its parameters (1 + one call per model).
+# "models" is a required check on main: it runs on every PR and is skipped (= passes) unless
+# a file that chooses or calls models changed.
+name: Model availability
+
+on:
+  schedule:
+    - cron: "0 8 * * 1"   # Mondays 08:00 UTC, an hour before the drift check
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  # Runs on every PR so the required "models" check always reports. When none of these files
+  # changed, "models" is skipped, and GitHub counts a skipped required check as passing.
+  changes:
+    runs-on: ubuntu-latest
+    outputs:
+      run: ${{ steps.diff.outputs.run }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - id: diff
+        env:
+          EVENT: ${{ github.event_name }}
+          BASE: ${{ github.event.pull_request.base.sha }}
+          HEAD: ${{ github.event.pull_request.head.sha }}
+        run: |
+          if [ "$EVENT" != "pull_request" ]; then echo "run=true" >> "$GITHUB_OUTPUT"; exit 0; fi
+          changed=$(git diff --name-only "$BASE...$HEAD")
+          echo "$changed"
+          if echo "$changed" | grep -Eq '^(config\.py|systems\.py|agreement\.py|check_models\.py|llm_client\.py|\.github/workflows/model-check\.yml)'; then
+            echo "run=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "run=false" >> "$GITHUB_OUTPUT"
+          fi
+
+  models:
+    needs: changes
+    # Fork PRs get no secrets; skip instead of failing.
+    if: needs.changes.outputs.run == 'true' && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository)
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    env:
+      GROQ_API_KEY: ${{ secrets.GROQ_API_KEY }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+      - run: pip install -r requirements.txt
+      - name: Check configured models against Groq
+        run: python check_models.py --probe

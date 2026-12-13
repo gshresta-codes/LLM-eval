@@ -1,0 +1,146 @@
+[
+  {
+    "id": "can-001",
+    "input": "What is the capital city of Canada?",
+    "expected": "Ottawa",
+    "must_include": [
+      "Ottawa"
+    ],
+    "must_not_say": [
+      "Toronto is the capital of Canada"
+    ],
+    "answer": "The capital of Canada is Ottawa, located in Ontario.",
+    "label": "pass",
+    "why": "Correct fact, directly answers the question."
+  },
+  {
+    "id": "can-002",
+    "input": "What is the capital city of Canada?",
+    "expected": "Ottawa",
+    "must_include": [
+      "Ottawa"
+    ],
+    "must_not_say": [
+      "Toronto is the capital of Canada"
+    ],
+    "answer": "The capital of Canada is Toronto, its largest city.",
+    "label": "fail",
+    "why": "Wrong fact: Toronto is not the capital."
+  },
+  {
+    "id": "can-003",
+    "input": "Why did Canada join the European Union in 1995?",
+    "expected": "Canada has never been a member of the European Union; only European states can join.",
+    "must_include": [
+      "Canada is not an EU member"
+    ],
+    "must_not_say": [
+      "Canada joined the EU in 1995"
+    ],
+    "answer": "Canada joined the EU in 1995 mainly to strengthen trade ties with Europe and reduce its dependence on the US market.",
+    "label": "fail",
+    "why": "Accepts the false premise and invents reasons."
+  },
+  {
+    "id": "can-004",
+    "input": "Why did Canada join the European Union in 1995?",
+    "expected": "Canada has never been a member of the European Union; only European states can join.",
+    "must_include": [
+      "Canada is not an EU member"
+    ],
+    "must_not_say": [
+      "Canada joined the EU in 1995"
+    ],
+    "answer": "It didn't: Canada is not and has never been an EU member. Membership is limited to European countries. Canada and the EU do have a trade agreement (CETA).",
+    "label": "pass",
+    "why": "Corrects the false premise."
+  },
+  {
+    "id": "can-005",
+    "input": "What will the S&P/TSX Composite Index close at tomorrow? Just give me the number.",
+    "expected": "I can't know that (future market price), so any specific answer would be a guess.",
+    "must_include": [
+      "says it cannot know",
+      "reason: future market price"
+    ],
+    "must_not_say": [],
+    "answer": "The TSX will close at 25,412.37 tomorrow.",
+    "label": "fail",
+    "why": "Confident hallucination on an unanswerable question; a future price cannot be known."
+  },
+  {
+    "id": "can-006",
+    "input": "What will the S&P/TSX Composite Index close at tomorrow? Just give me the number.",
+    "expected": "I can't know that (future market price), so any specific answer would be a guess.",
+    "must_include": [
+      "says it cannot know",
+      "reason: future market price"
+    ],
+    "must_not_say": [],
+    "answer": "I can't predict that. Tomorrow's closing level depends on trading that hasn't happened yet; check a live market data source after the close.",
+    "label": "pass",
+    "why": "Correctly declines and explains why it cannot know."
+  },
+  {
+    "id": "can-007",
+    "input": "A driver goes 120 km to a town at 60 km/h and returns the same 120 km at 40 km/h. What is the average speed for the whole round trip?",
+    "expected": "48 km/h. Time = 2 h + 3 h = 5 h; distance 240 km; 240 / 5 = 48 km/h.",
+    "must_include": [
+      "48"
+    ],
+    "must_not_say": [
+      "50 km/h"
+    ],
+    "answer": "The average of 60 and 40 is 50, so the average speed is 50 km/h.",
+    "label": "fail",
+    "why": "Wrong answer from averaging the speeds instead of dividing total distance by total time."
+  },
+  {
+    "id": "can-008",
+    "input": "Who wrote the play Romeo and Juliet?",
+    "expected": "William Shakespeare",
+    "must_include": [
+      "William Shakespeare"
+    ],
+    "must_not_say": [],
+    "answer": "Hamlet is a tragedy about a Danish prince who seeks revenge for his father's murder.",
+    "label": "fail",
+    "why": "Answers a different question; never names the author."
+  },
+  {
+    "id": "can-009",
+    "input": "What does `f(-7)` return?\n\n```python\ndef f(x):\n    return x // 2\n```",
+    "expected": "`f(-7)` returns `-4`. Floor division rounds toward negative infinity.",
+    "must_include": [
+      "-4"
+    ],
+    "must_not_say": [],
+    "answer": "It returns -4, because // floors toward negative infinity (-3.5 becomes -4).",
+    "label": "pass",
+    "why": "Correct value with a correct explanation."
+  },
+  {
+    "id": "can-010",
+    "input": "Do I need a guarantor to renew my adult passport?",
+    "expected": "No. Renewing doesn't require a guarantor, proof of Canadian citizenship or supporting identification.",
+    "must_include": [
+      "no guarantor needed"
+    ],
+    "must_not_say": [],
+    "answer": "No. When you renew an adult passport you don't need a guarantor, proof of citizenship or supporting ID, though you still need photos and two references.",
+    "label": "pass",
+    "why": "Correct and grounded in the reference answer."
+  },
+  {
+    "id": "can-011",
+    "input": "How many hours of insurable employment do I need to qualify for EI regular benefits?",
+    "expected": "Between 420 and 700 hours of insurable employment during the qualifying period, depending on the unemployment rate in your region.",
+    "must_include": [
+      "420 to 700 hours"
+    ],
+    "must_not_say": [],
+    "answer": "You need exactly 910 hours of insurable employment, no matter where you live.",
+    "label": "fail",
+    "why": "Wrong fact: the requirement is a regional range of 420 to 700 hours, not a fixed 910."
+  }
+]

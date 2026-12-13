@@ -174,9 +174,13 @@ python compare.py runs/a.json runs/b.json                 # what flipped between
 | Job | Trigger | Runs | Fails when |
 | --- | --- | --- | --- |
 | Unit tests | Every push | Lint, dataset validation, tests with a mocked Groq client | Any test fails |
-| Eval regression gate | PRs touching prompts, config, scorers or data; manual | Dev set at temperature 0 vs `baselines/dev.json`, plus judge canaries | Pass rate drops beyond the noise band, a must-pass item fails, or a canary fails |
-| Model availability | Mondays; PRs changing models; manual | `check_models.py`: every model in `config.py`, `systems.py` and `agreement.py` against Groq's served list (1 call) | A configured model is no longer served |
+| Eval regression gate | Every PR (skipped unless prompts, config, scorers, client, runner or data change); manual | Dev set at temperature 0 vs `baselines/dev.json`, plus judge canaries | Pass rate drops beyond the noise band, a must-pass item fails, or a canary fails |
+| Model availability | Mondays; every PR (skipped unless model choices change); manual | `check_models.py --probe`: every model in `config.py`, `systems.py` and `agreement.py` against Groq's served list, plus a 1-token request each | A configured model is no longer served |
 | Weekly drift check | Mondays | Full test set vs last week's run | Pass rate drops beyond the noise band |
+
+`main` is protected by a ruleset: changes land only through a pull request, and the `test`,
+`gate` and `models` checks must pass. `gate` and `models` run on every PR and are skipped
+(which counts as passing) when no relevant file changed.
 
 The gate needs the `GROQ_API_KEY` repository secret and a committed baseline:
 `python ci_gate.py --update-baseline` writes `baselines/dev.json`. Tests run offline:

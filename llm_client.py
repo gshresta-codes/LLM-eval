@@ -132,14 +132,16 @@ def chat(
     max_tokens: int = 512,
     cache: AnswerCache | None = None,
     cache_salt: str = "",
+    params: dict | None = None,
     sleep=time.sleep,
 ) -> ChatResult:
     """One chat completion, with cache lookup and retry on rate limits / transient errors.
 
     `cache_salt` separates repeated runs of the same config (e.g. run 1, 2, 3 for the
-    stability check) so they do not all come back from the cache.
+    stability check) so they do not all come back from the cache. `params` adds or overrides
+    the per-model request parameters from config.MODEL_PARAMS (e.g. reasoning_effort).
     """
-    extra = model_params(model)
+    extra = {**model_params(model), **(params or {})}
     key = None
     if cache is not None:
         key = cache_key(model=model, messages=messages, temperature=temperature,

@@ -22,7 +22,6 @@ SAME_FAMILY_JUDGE = "openai/gpt-oss-120b"
 MODEL_PARAMS = {
     "openai/gpt-oss": {"reasoning_effort": "low"},
     "qwen/": {"reasoning_effort": "none"},
-    "minimaxai/": {"reasoning_format": "hidden"},
 }
 
 # Judge prompt style: "scale5" (1-5 score) or "binary" (CORRECT / INCORRECT)

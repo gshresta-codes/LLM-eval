@@ -63,12 +63,17 @@ class TestClient(FakeClientMixin, unittest.TestCase):
 
     def test_unclosed_think_block_stripped(self):
         self.use_fake(["<think>reasoning cut off by the token lim"])
-        self.assertEqual(llm_client.chat("minimaxai/minimax-m2.7", []).text, "")
+        self.assertEqual(llm_client.chat("qwen/qwen3.8-27b", []).text, "")
 
-    def test_minimax_hides_reasoning(self):
-        fake = self.use_fake(["a"])
-        llm_client.chat("minimaxai/minimax-m2.7", [])
-        self.assertEqual(fake.calls[0]["reasoning_format"], "hidden")
+    def test_ceiling_system_sends_high_reasoning(self):
+        import run_experiments
+        import systems
+
+        fake = self.use_fake(["A"] * 3)
+        cfg = run_experiments.config_for(systems.get_system("gptoss120b-high"), {}, Path("x.json"), 0)
+        self.assertEqual((cfg.reasoning_effort, cfg.max_tokens), ("high", 4096))
+        llm_client.chat(cfg.model, [], params={"reasoning_effort": cfg.reasoning_effort})
+        self.assertEqual(fake.calls[0]["reasoning_effort"], "high")
 
     def test_think_tags_stripped(self):
         self.use_fake(["<think>\nlet me reason\n</think>\n\nREASON: ok\nSCORE: 4"])

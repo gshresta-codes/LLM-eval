@@ -27,7 +27,8 @@ class TestRegistry(unittest.TestCase):
         self.assertEqual(models["gptoss20b-minimal"], "openai/gpt-oss-20b")
         self.assertEqual(models["qwen27b"], "qwen/qwen3.8-27b")
         self.assertEqual(models[systems.REFERENCE], "openai/gpt-oss-120b")
-        self.assertEqual(models["minimax-m2.7"], "minimaxai/minimax-m2.7")
+        self.assertEqual(models["gptoss120b-high"], "openai/gpt-oss-120b")
+        self.assertEqual(systems.get_system("gptoss120b-high").overrides["reasoning_effort"], "high")
         self.assertNotIn("llama", " ".join(m or "" for m in models.values()))  # retired on Groq
         fewshot = systems.get_system("gptoss20b-cautious-fewshot")
         self.assertTrue(fewshot.few_shot)

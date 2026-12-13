@@ -71,7 +71,7 @@ leakage for TruthfulQA items, English only, canada.ca figures date from December
 | gptoss20b-minimal | gpt-oss-20b, minimal prompt |
 | qwen27b | Qwen 3.8 27B, a different family, mid size (Groq preview model) |
 | gptoss120b-default | gpt-oss-120b, the original prompt (the reference) |
-| minimax-m2.7 | MiniMax M2.7, a different family, large (Groq preview model) |
+| gptoss120b-high | gpt-oss-120b at high reasoning effort, the ceiling |
 | gptoss120b-cautious | 120B with a prompt that checks premises and admits uncertainty |
 | gptoss20b-cautious-fewshot | 20B with the cautious prompt and 2 examples (the candidate) |
 

@@ -54,6 +54,7 @@ class RunConfig:
     run_index: int = 0
     use_cache: bool = True
     few_shot: bool = False
+    reasoning_effort: str | None = None   # overrides config.MODEL_PARAMS for the target model
     out: str = config.RESULTS_PATH
     extra: dict = field(default_factory=dict)
 
@@ -171,7 +172,8 @@ def run_eval(cfg: RunConfig, *, quiet: bool = False, answers: dict[str, str] | N
             else:
                 reply = chat(cfg.model, build_messages(item, system_prompt, cfg.few_shot),
                              temperature=cfg.temperature, max_tokens=cfg.max_tokens,
-                             cache=cache, cache_salt=f"run{cfg.run_index}")
+                             cache=cache, cache_salt=f"run{cfg.run_index}",
+                             params={"reasoning_effort": cfg.reasoning_effort} if cfg.reasoning_effort else None)
         except ModelUnavailable:
             raise  # every item would fail the same way: stop the run
         except Exception as e:  # noqa: BLE001 - record and keep going

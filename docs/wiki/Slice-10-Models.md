@@ -11,13 +11,13 @@ Groq shut down both Llama models this project was built on, on 2026-08-16 ([depr
   | gptoss20b-minimal | `openai/gpt-oss-20b` | Cheap small model, minimal prompt |
   | qwen27b | `qwen/qwen3.8-27b` | Different family, mid size (preview) |
   | gptoss120b-default | `openai/gpt-oss-120b` | The reference |
-  | minimax-m2.7 | `minimaxai/minimax-m2.7` | Different family, large (preview) |
+  | gptoss120b-high | `openai/gpt-oss-120b`, high reasoning effort | Ceiling |
   | gptoss120b-cautious | `openai/gpt-oss-120b` | Prompt variant |
   | gptoss20b-cautious-fewshot | `openai/gpt-oss-20b` | The candidate |
 
   The floor and shuffled baselines are unchanged. The max-tokens ablation is now 256, because 128 tokens leaves too little room for a reasoning model.
 - **Judge.** The default judge is `qwen/qwen3.8-27b`, a different family from the reference and the candidate (it is the same model as the `qwen27b` system, whose row may carry self-preference). The agreement study compares it with the same-family judge, `gpt-oss-120b` (setups `qwen-*` and `gptoss-*`). The self-preference check now compares the gpt-oss judge with the Qwen judge.
-- **Reasoning models.** These models reason before answering. `config.MODEL_PARAMS` sends `reasoning_effort: low` to gpt-oss, `none` to Qwen and `reasoning_format: hidden` to MiniMax. Any `<think>` block, including one cut off by the token limit, is stripped from replies, and answer and judge limits are 1024 tokens, Groq's default.
+- **Reasoning models.** These models reason before answering. `config.MODEL_PARAMS` sends `reasoning_effort: low` to gpt-oss and `none` to Qwen; a system can override it (the ceiling uses `high` with 4096 tokens). Any `<think>` block, including one cut off by the token limit, is stripped from replies, and answer and judge limits are 1024 tokens, Groq's default.
 - **Fail fast.** A 404 or `model_not_found` raises `ModelUnavailable` on the first call, with no retries. Before, the gate recorded all 40 dev items as model errors and only crashed later, on the canaries. Now runs stop immediately, and the gate and experiment runner name the model and point to `check_models.py`.
 - **Weekly model check.** `check_models.py` collects every model named in `config.py`, `systems.py` (systems, ablations and judge overrides) and `agreement.py` (judge setups). It compares them with Groq's served-model list and fails, listing each missing model and where it is used. With `--probe` it also sends each model a one-token request with its `MODEL_PARAMS`, so a model that still exists but rejects those parameters fails too. `model-check.yml` runs it with `--probe` on Mondays at 08:00 UTC, on PRs that change which models are used, and on demand: 1 + 4 API calls.
 
@@ -36,8 +36,10 @@ Groq shut down both Llama models this project was built on, on 2026-08-16 ([depr
 
 Suite on this branch: 161 tests, OK.
 
+**First CI run of the model check (PR #13):** it failed on `minimaxai/minimax-m2.7`, which Groq lists as a preview model with contact-sales pricing and doesn't serve to this key. That system was replaced by `gptoss120b-high`, a ceiling built from the reference model at high reasoning effort. Qwen passed the probe, confirming `reasoning_effort: none` is accepted.
+
 ## Open points
 
-- **Qwen 3.8 27B and MiniMax M2.7 are Groq preview models**, which Groq says are for evaluation, not production. The weekly check catches their removal; the judge can fall back to `--judge-model openai/gpt-oss-120b`.
+- **Qwen 3.8 27B is a Groq preview model**, which Groq says is for evaluation, not production. The weekly check catches its removal; the judge can fall back to `--judge-model openai/gpt-oss-120b`.
 - **Groq's docs don't say whether reasoning tokens count against the token limit.** If answers come back empty or cut off on the first real run, raise `MAX_TOKENS` in `config.py`.
 - **The cost bar in `criteria.py` is "50% or more", and the gpt-oss list prices give about 49%.** Decide before the first test run whether to keep the bar; changing it after seeing results is what the criteria section warns against.

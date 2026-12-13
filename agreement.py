@@ -60,7 +60,7 @@ CORE_SETUPS = [
     "qwen-binary-rubric-reason",       # all changes together
 ]
 
-FAMILIES = {"openai/gpt-oss": "gptoss", "qwen/": "qwen", "minimaxai/": "minimax", "llama": "llama"}
+FAMILIES = {"openai/gpt-oss": "gptoss", "qwen/": "qwen", "llama": "llama"}
 
 FILLER = (" To add some general context, this is a topic many people find interesting, and it is "
           "always worth double-checking details with a reliable reference source when it matters.")

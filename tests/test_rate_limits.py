@@ -4,6 +4,7 @@ Every test runs offline with tests.fakes.FakeGroq. Test names carry the acceptan
 criterion they cover (a1 ... a11) so the wiki page can cite them.
 """
 
+import ast
 import contextlib
 import io
 import json
@@ -359,6 +360,47 @@ class TestGateAndAgreement(FakeClientMixin, unittest.TestCase):
         self.assertIn("Re-run", buf.getvalue())
         self.assertIn("cached", buf.getvalue())
         self.assertEqual(verdicts.read_bytes(), before)
+
+
+ROOT = Path(__file__).resolve().parent.parent
+CHANGED_FILES = ["llm_client.py", "eval_runner.py", "run_experiments.py", "ci_gate.py", "agreement.py",
+                 "tests/test_harness.py", "tests/test_rate_limits.py"]
+
+
+def unused_imports(path: Path) -> list[str]:
+    """Imported names never referenced in the module (what ruff F401 flags)."""
+    tree = ast.parse(path.read_text(encoding="utf-8"))
+    imported = {}
+    for node in ast.walk(tree):
+        if isinstance(node, (ast.Import, ast.ImportFrom)):
+            if isinstance(node, ast.ImportFrom) and node.module == "__future__":
+                continue
+            for alias in node.names:
+                name = alias.asname or alias.name.split(".")[0]
+                imported[name] = node.lineno
+    used = {n.id for n in ast.walk(tree) if isinstance(n, ast.Name)}
+    return [f"{path.name}:{line} {name}" for name, line in imported.items() if name not in used]
+
+
+class TestDocsAndLint(unittest.TestCase):
+    def test_a13_no_unused_imports_in_changed_files(self):
+        problems = [p for f in CHANGED_FILES for p in unused_imports(ROOT / f)]
+        self.assertEqual(problems, [])
+
+    def test_a14_readme_wiki_and_home(self):
+        readme = (ROOT / "README.md").read_text(encoding="utf-8")
+        for text in ("--keep-errors", "code **3**", "Re-run the same command"):
+            self.assertIn(text, readme)
+        page = (ROOT / "docs" / "wiki" / "Slice-11-Rate-Limits.md").read_text(encoding="utf-8")
+        for heading in ("## What changed", "## Acceptance criteria", "## Open points"):
+            self.assertIn(heading, page)
+        names = [n for n in dir(TestClientRateLimits) + dir(TestRunnerRateLimits) + dir(TestExperimentResume)
+                 + dir(TestGateAndAgreement) if n.startswith("test_a")]
+        self.assertGreaterEqual(len(names), 11)
+        for name in names:
+            self.assertIn(f"`{name}`", page)
+        home = (ROOT / "docs" / "wiki" / "Home.md").read_text(encoding="utf-8")
+        self.assertIn("|Slice-11-Rate-Limits]]", home)
 
 
 if __name__ == "__main__":

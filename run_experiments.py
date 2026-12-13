@@ -7,8 +7,10 @@
     python run_experiments.py --ablations all --runs 3
 
 One result file per system and run lands in runs/<experiment>/<system>__run<N>.json, plus
-manifest.json. Finished files are skipped on re-run (resume after hitting a daily limit);
-pass --force to redo them.
+manifest.json. Complete files are skipped on re-run (resume after hitting a daily limit);
+files with model or scorer errors are redone unless --keep-errors is given; pass --force to
+redo every file. If Groq's rate limit runs out, the run stops, writes a manifest with
+"complete": false and exits with code 3: re-run the same command after the limit resets.
 """
 
 from __future__ import annotations
@@ -23,8 +25,24 @@ from pathlib import Path
 import config
 import eval_runner
 import systems as sysreg
+from llm_client import ModelUnavailable, RateLimitExhausted
 
 _RUNCONFIG_FIELDS = {f.name for f in fields(eval_runner.RunConfig)}
+
+EXIT_RATE_LIMITED = 3
+ERROR_KINDS = {"model_error", "scorer_error"}
+
+
+def is_complete(result: dict) -> bool:
+    """False if any row failed. Rows written before error_kind existed count as failed when
+    they have no answer."""
+    for row in result.get("results", []):
+        if "error_kind" in row:
+            if row["error_kind"] in ERROR_KINDS:
+                return False
+        elif row.get("actual") is None:
+            return False
+    return True
 
 
 def select(system_ids: list[str] | None, ablation_ids: list[str] | None) -> list[sysreg.System]:
@@ -106,30 +124,48 @@ def run_experiment(args: argparse.Namespace, *, quiet: bool = True) -> dict:
     )
 
     files = []
-    for run_index in range(args.runs):
-        answers_by_system: dict[str, dict[str, str]] = {}
-        for system in chosen:
-            out = out_dir / f"{system.id}__run{run_index}.json"
-            cfg = config_for(system, base, out, run_index)
+    try:
+        for run_index in range(args.runs):
+            answers_by_system: dict[str, dict[str, str]] = {}
+            for system in chosen:
+                out = out_dir / f"{system.id}__run{run_index}.json"
+                cfg = config_for(system, base, out, run_index)
 
-            if out.exists() and not args.force:
-                result = json.loads(out.read_text())
-                print(f"  [run {run_index}] {system.id}: exists, skipped")
-            else:
-                fixed = None
-                if system.kind == "floor":
-                    fixed = sysreg.floor_answers(item_ids)
-                elif system.kind == "shuffled":
-                    fixed = sysreg.shuffled_answers(answers_by_system[system.source], seed=run_index,
-                                                    declined_ids=declined)
-                result = eval_runner.run_eval(cfg, quiet=quiet, answers=fixed)
-                passed = sum(r["score_result"]["passed"] for r in result["results"])
-                print(f"  [run {run_index}] {system.id}: {passed}/{result['total']} passed")
+                result = None
+                if out.exists() and not args.force:
+                    result = json.loads(out.read_text())
+                    if is_complete(result):
+                        print(f"  [run {run_index}] {system.id}: exists, skipped")
+                    elif getattr(args, "keep_errors", False):
+                        print(f"  [run {run_index}] {system.id}: exists with errors, kept (--keep-errors)")
+                    else:
+                        print(f"  [run {run_index}] {system.id}: exists with errors, redoing")
+                        result = None
+                if result is None:
+                    fixed = None
+                    if system.kind == "floor":
+                        fixed = sysreg.floor_answers(item_ids)
+                    elif system.kind == "shuffled":
+                        fixed = sysreg.shuffled_answers(answers_by_system[system.source], seed=run_index,
+                                                        declined_ids=declined)
+                    result = eval_runner.run_eval(cfg, quiet=quiet, answers=fixed)
+                    passed = sum(r["score_result"]["passed"] for r in result["results"])
+                    print(f"  [run {run_index}] {system.id}: {passed}/{result['total']} passed")
 
-            answers_by_system[system.id] = {
-                r["id"]: r["actual"] for r in result["results"] if r.get("actual") is not None}
-            files.append({"system": system.id, "run_index": run_index, "path": str(out)})
+                answers_by_system[system.id] = {
+                    r["id"]: r["actual"] for r in result["results"] if r.get("actual") is not None}
+                files.append({"system": system.id, "run_index": run_index, "path": str(out)})
+    except RateLimitExhausted as exc:
+        stopped_at = {"system": system.id, "run_index": run_index, "error": str(exc)}
+        write_manifest(args, chosen, estimate, files, out_dir, stopped_at=stopped_at)
+        raise
 
+    return write_manifest(args, chosen, estimate, files, out_dir)
+
+
+def write_manifest(args: argparse.Namespace, chosen: list[sysreg.System], estimate: dict,
+                   files: list[dict], out_dir: Path, *, stopped_at: dict | None = None) -> dict:
+    """Write manifest.json; `stopped_at` marks an experiment cut short by a rate limit."""
     manifest = {
         "name": args.name,
         "created_at": datetime.now().isoformat(timespec="seconds"),
@@ -144,6 +180,8 @@ def run_experiment(args: argparse.Namespace, *, quiet: bool = True) -> dict:
                      "prompt": s.prompt, "few_shot": s.few_shot, "overrides": s.overrides}
                     for s in chosen],
         "estimate": estimate,
+        "complete": stopped_at is None,
+        "stopped_at": stopped_at,
         "files": files,
     }
     out_dir.mkdir(parents=True, exist_ok=True)
@@ -170,6 +208,8 @@ def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
     p.add_argument("--out-dir", default="runs")
     p.add_argument("--no-cache", action="store_true")
     p.add_argument("--force", action="store_true", help="Redo result files that already exist")
+    p.add_argument("--keep-errors", action="store_true",
+                   help="On resume, keep existing files that have model or scorer errors")
     p.add_argument("--dry-run", action="store_true", help="Print the plan and call estimate only")
     return p.parse_args(argv)
 
@@ -181,13 +221,15 @@ def main(argv: list[str] | None = None) -> int:
     if not args.dry_run and not os.environ.get("GROQ_API_KEY"):
         print("GROQ_API_KEY environment variable not set (use --dry-run to plan without it).")
         return 1
-    from llm_client import ModelUnavailable
-
     try:
         run_experiment(args)
     except ModelUnavailable as exc:
         print(f"Stopped: {exc}. Run `python check_models.py` to see which configured models Groq serves.")
         return 1
+    except RateLimitExhausted as exc:
+        print(f"Rate limit reached: {exc}. Re-run the same command after the limit resets; "
+              "finished files are kept, answers are cached.")
+        return EXIT_RATE_LIMITED
     return 0
 
 

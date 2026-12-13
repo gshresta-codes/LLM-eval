@@ -16,6 +16,7 @@ from unittest import mock
 
 import eval_runner
 import llm_client
+import run_experiments
 from tests.fakes import FakeGroq
 
 ITEMS = [
@@ -187,6 +188,123 @@ class TestRunnerRateLimits(TempDirMixin, FakeClientMixin, unittest.TestCase):
         self.assertEqual(code, 3)
         self.assertIn("Rate limit reached", buf.getvalue())
         self.assertFalse((self.dir / "r.json").exists())
+
+
+SYS1, SYS2 = "gptoss20b-minimal", "gptoss120b-default"
+SYS2_MODEL = "openai/gpt-oss-120b"
+
+
+class TestExperimentResume(TempDirMixin, FakeClientMixin, unittest.TestCase):
+    def main(self, *extra, systems=(SYS1, SYS2)):
+        buf = io.StringIO()
+        with mock.patch.dict(os.environ, {"GROQ_API_KEY": "test"}), contextlib.redirect_stdout(buf):
+            code = run_experiments.main([
+                "--name", "exp", "--out-dir", str(self.dir / "runs"), "--dataset", str(self.dataset),
+                "--scorer", "exact_match", "--systems", *systems, *extra])
+        return code, buf.getvalue()
+
+    @property
+    def exp_dir(self):
+        return self.dir / "runs" / "exp"
+
+    def manifest(self):
+        return json.loads((self.exp_dir / "manifest.json").read_text())
+
+    def stop_partway(self):
+        """Run 1: system 2 is rate-limited on its third item."""
+        def reply(kw):
+            if kw["model"] == SYS2_MODEL and "Question 3" in kw["messages"][-1]["content"]:
+                return RateLimited(retry_after=3600)
+            return "Answer"
+        self.use_fake(reply)
+        return self.main()
+
+    def test_a7_stop_writes_incomplete_manifest_and_returns_3(self):
+        code, out = self.stop_partway()
+        self.assertEqual(code, run_experiments.EXIT_RATE_LIMITED)
+        self.assertEqual(code, 3)
+        self.assertIn("Re-run the same command", out)
+        manifest = self.manifest()
+        self.assertFalse(manifest["complete"])
+        self.assertEqual(manifest["stopped_at"]["system"], SYS2)
+        self.assertEqual(manifest["stopped_at"]["run_index"], 0)
+        self.assertIn("3600", manifest["stopped_at"]["error"])
+        self.assertEqual([f["system"] for f in manifest["files"]], [SYS1])
+        self.assertTrue((self.exp_dir / f"{SYS1}__run0.json").exists())
+        self.assertFalse((self.exp_dir / f"{SYS2}__run0.json").exists())
+
+    def test_a8_rerun_resumes_from_cache_and_completes(self):
+        self.stop_partway()
+        fake = self.use_fake(lambda kw: "Answer")
+        code, out = self.main()
+        self.assertEqual(code, 0)
+        manifest = self.manifest()
+        self.assertTrue(manifest["complete"])
+        self.assertIsNone(manifest["stopped_at"])
+        self.assertEqual([f["system"] for f in manifest["files"]], [SYS1, SYS2])
+        self.assertIn(f"{SYS1}: exists, skipped", out)
+        # Only system 2's uncached items (q3, q4, q5) reach the API.
+        self.assertEqual(len(fake.calls), 3)
+        self.assertEqual({c["model"] for c in fake.calls}, {SYS2_MODEL})
+        rows = json.loads((self.exp_dir / f"{SYS2}__run0.json").read_text())["results"]
+        self.assertEqual([r["cached"] for r in rows], [True, True, False, False, False])
+
+    def test_a8_complete_run_writes_complete_manifest(self):
+        self.use_fake(lambda kw: "Answer")
+        code, _ = self.main()
+        self.assertEqual(code, 0)
+        self.assertTrue(self.manifest()["complete"])
+        self.assertIsNone(self.manifest()["stopped_at"])
+
+    def write_old_file(self, actual_for_q2):
+        rows = [{"id": i["id"], "actual": "Answer", "score_result": {"passed": False}} for i in ITEMS]
+        rows[1]["actual"] = actual_for_q2
+        self.exp_dir.mkdir(parents=True, exist_ok=True)
+        (self.exp_dir / f"{SYS1}__run0.json").write_text(
+            json.dumps({"total": len(rows), "results": rows}))
+
+    def test_a9_old_style_file_with_missing_answer_is_redone(self):
+        self.write_old_file(None)
+        fake = self.use_fake(lambda kw: "Answer")
+        code, out = self.main(systems=(SYS1,))
+        self.assertEqual(code, 0)
+        self.assertIn("redoing", out)
+        self.assertEqual(len(fake.calls), len(ITEMS))
+        rows = json.loads((self.exp_dir / f"{SYS1}__run0.json").read_text())["results"]
+        self.assertTrue(all(r["error_kind"] is None for r in rows))
+
+    def test_a9_keep_errors_skips_old_style_file(self):
+        self.write_old_file(None)
+        fake = self.use_fake(lambda kw: "Answer")
+        code, out = self.main("--keep-errors", systems=(SYS1,))
+        self.assertEqual(code, 0)
+        self.assertIn("kept (--keep-errors)", out)
+        self.assertEqual(len(fake.calls), 0)
+
+    def test_a9_clean_file_is_skipped_with_and_without_keep_errors(self):
+        self.write_old_file("Answer")
+        fake = self.use_fake(lambda kw: "Answer")
+        for extra in ((), ("--keep-errors",)):
+            code, out = self.main(*extra, systems=(SYS1,))
+            self.assertEqual(code, 0)
+            self.assertIn(f"{SYS1}: exists, skipped", out)
+        self.assertEqual(len(fake.calls), 0)
+
+    def test_a9_force_redoes_clean_file(self):
+        self.write_old_file("Answer")
+        fake = self.use_fake(lambda kw: "Answer")
+        self.main("--force", "--no-cache", systems=(SYS1,))
+        self.assertEqual(len(fake.calls), len(ITEMS))
+
+    def test_a9_is_complete(self):
+        ok = {"actual": "a", "error_kind": None}
+        self.assertTrue(run_experiments.is_complete({"results": [ok]}))
+        self.assertTrue(run_experiments.is_complete({"results": [{"actual": "a"}]}))
+        self.assertFalse(run_experiments.is_complete({"results": [ok, {"actual": None}]}))
+        self.assertFalse(run_experiments.is_complete(
+            {"results": [ok, {"actual": None, "error_kind": "model_error"}]}))
+        self.assertFalse(run_experiments.is_complete(
+            {"results": [ok, {"actual": "a", "error_kind": "scorer_error"}]}))
 
 
 if __name__ == "__main__":

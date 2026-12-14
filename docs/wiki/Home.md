@@ -14,5 +14,6 @@ Can a cheaper model, or a stricter prompt, replace gpt-oss-120b for a Q&A assist
 - Slice 9: [[README rewrite|Slice-9-README]] (Week 5)
 - Slice 10: [[Model migration and weekly model check|Slice-10-Models]] (Groq retired the Llama models)
 - Slice 11: [[Stop cleanly on rate limits and resume|Slice-11-Rate-Limits]] (Exit code 3 and resume from the cache)
+- Slice 12: [[Settle the cost bar|Slice-12-Cost-Bar]] (40% bar, cost from committed list prices, three-outcome recommendation)
 
 Each page lists what changed, the acceptance criteria and the tests that check them.

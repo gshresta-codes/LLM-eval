@@ -320,16 +320,12 @@ CHECKED_REPORT_TEXT = ("At least 40% cheaper", "Settled before the main run", "P
 GONE_REPORT_TEXT = ("At least 50% cheaper", "Settle the cost bar", "49% against a 50% bar")
 
 
-def plain_run_texts(doc: str) -> list[str]:
-    """Text of every run with no bold, so a checked string must sit inside one plain run."""
+def run_texts(doc: str) -> list[str]:
+    """Text of every Word run. A checked string must sit inside one run, so no **bold** span
+    (which starts a new run) can split it."""
     import re
 
-    texts = []
-    for run in re.findall(r"<w:r>(.*?)</w:r>", doc, re.S):
-        if "<w:b/>" in run or "<w:b " in run:
-            continue
-        texts.append("".join(re.findall(r"<w:t[^>]*>(.*?)</w:t>", run, re.S)))
-    return texts
+    return ["".join(re.findall(r"<w:t[^>]*>(.*?)</w:t>", r, re.S)) for r in re.findall(r"<w:r>(.*?)</w:r>", doc, re.S)]
 
 
 class TestDocsAndLint(unittest.TestCase):
@@ -345,7 +341,7 @@ class TestDocsAndLint(unittest.TestCase):
         self.assertNotIn("--prices prices.json", readme)
 
     def check_report_xml(self, doc: str):
-        runs = plain_run_texts(doc)
+        runs = run_texts(doc)
         for text in CHECKED_REPORT_TEXT:
             self.assertTrue(any(text in r for r in runs), text)
         for text in GONE_REPORT_TEXT:

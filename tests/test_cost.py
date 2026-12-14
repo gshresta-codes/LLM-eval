@@ -204,9 +204,13 @@ class TestCost(CostTestCase):
                                                     CAND: (SMALL, None, [rows(passed=half)])})
         self.assertAlmostEqual(summary["systems"][CAND]["cost"]["per_1k_correct"], 1.06)
         self.assertNotIn("correct answer", " ".join(crit).lower())
-        _, zero, _ = self.run_summary({REF: (BIG, None, [rows()]), CAND: (SMALL, None, [rows(passed=False)])},
-                                      name="z")
+        zero_md, zero, _ = self.run_summary({REF: (BIG, None, [rows()]),
+                                             CAND: (SMALL, None, [rows(passed=False)])}, name="z")
         self.assertIsNone(zero["systems"][CAND]["cost"]["per_1k_correct"])
+        cand_line = next(line for line in zero_md.split("## Cost")[1].splitlines()
+                         if line.startswith(f"| {CAND} |"))
+        self.assertTrue(cand_line.endswith("| - |"), cand_line)
+        self.assertIn("$0.5300", cand_line)
 
 
 class TestRecommendation(CostTestCase):
@@ -286,20 +290,51 @@ class TestRecommendation(CostTestCase):
         self.assertTrue(dev["recommendation"]["text"].startswith("Provisional (split: dev"))
         self.assertIn("Recommendation: Provisional (split: dev", markdown)
 
+        # An older manifest with no split recorded gets no prefix.
+        _, no_split, _ = self.run_summary({REF: (BIG, None, [rows()]), CAND: (SMALL, None, [rows()])},
+                                          split=None, name="n")
+        self.assertTrue(no_split["recommendation"]["text"].startswith("Switch to"))
+
     def test_a12_override_and_limitations(self):
-        folder = write_experiment(self.dir / "o", {REF: (BIG, None, [rows()]), CAND: (SMALL, None, [rows()]),
-                                                   "qwen27b": ("qwen/qwen3.8-27b", None, [rows()])})
+        systems = {REF: (BIG, None, [rows()]), CAND: (SMALL, None, [rows()]),
+                   "qwen27b": ("qwen/qwen3.8-27b", None, [rows()])}
+        plain_md, plain, plain_crit = self.run_summary(systems, name="p")
+        folder = write_experiment(self.dir / "o", systems)
         prices_file = self.dir / "other.json"
-        prices_file.write_text(json.dumps({SMALL: {"input": 0.1, "output": 0.2},
-                                           BIG: {"input": 1.0, "output": 1.0}}))
+        # 20B at 0.30 / 0.60 would cut only 13.5%: shown as a sensitivity line, never the decision.
+        prices_file.write_text(json.dumps({SMALL: {"input": 0.30, "output": 0.60},
+                                           BIG: {"input": 0.33, "output": 0.71}}))
         out = io.StringIO()
         with contextlib.redirect_stdout(out):
             self.assertEqual(summarize.main([str(folder), "--prices", str(prices_file)]), 0)
         markdown = out.getvalue()
         saved = json.loads((folder / "summary.json").read_text())
-        self.assertEqual(saved["prices"]["source"], str(prices_file))
-        self.assertAlmostEqual(saved["systems"][CAND]["cost"]["per_1k"], 0.3)
-        self.assertIn(f"prices from {prices_file}", markdown)
+
+        self.assertEqual(saved["recommendation"], plain["recommendation"])
+        self.assertEqual(saved["recommendation"]["decision"], "switch")
+        crit = {c["criterion"]: c for c in saved["criteria"]}
+        cost_row = crit["Cost cut vs reference"]
+        self.assertEqual(cost_row["met"], plain_crit["Cost cut vs reference"]["met"])
+        self.assertAlmostEqual(cost_row["value"], plain_crit["Cost cut vs reference"]["value"])
+        self.assertEqual(saved["prices"]["source"], "config")
+        self.assertEqual(saved["prices"]["table"], config.PRICES)
+        self.assertAlmostEqual(saved["systems"][CAND]["cost"]["per_1k"], 0.53)
+        self.assertNotIn("sensitivity", plain)
+        self.assertNotIn("## Sensitivity", plain_md)
+
+        sens = saved["sensitivity"]
+        self.assertEqual(sens["source"], str(prices_file))
+        self.assertFalse(sens["affects_decision"])
+        self.assertAlmostEqual(sens["systems"][CAND]["per_1k"], 0.90)
+        self.assertAlmostEqual(sens["systems"][CAND]["cut_vs_reference"], 1 - 0.90 / 1.04)
+        section = markdown.split(f"## Sensitivity (prices from {prices_file})")[1].split("\n## ")[0]
+        self.assertIn("do not change", section)
+        self.assertIn("$0.9000", section)
+        self.assertIn("13.5%", section)
+        # Apart from the added section, the output is the same as without --prices.
+        before, after = markdown.split("\n## Sensitivity")
+        without = before + after[after.index("\n## "):]
+        self.assertEqual(without.strip(), plain_md.replace("# Experiment p", "# Experiment o").strip())
         self.assertIsNone(saved["systems"]["qwen27b"]["cost"]["per_1k"])
         qwen_line = next(line for line in markdown.split("## Cost")[1].splitlines()
                          if line.startswith("| qwen27b |"))

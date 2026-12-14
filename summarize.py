@@ -12,7 +12,8 @@ keep or undecided). Also writes summary.json next to the manifest for charts and
 
 Cost uses the dated list prices in config.PRICES: prompt tokens x input price plus
 completion tokens x output price. Reasoning tokens are already inside completion tokens.
---prices FILE replaces them with the same JSON shape, USD per 1M tokens:
+--prices FILE adds a sensitivity section priced from another JSON of the same shape (USD
+per 1M tokens); it never changes the cost criterion or the recommendation:
     {"openai/gpt-oss-20b": {"input": 0.17, "output": 0.36}, ...}
 """
 
@@ -313,8 +314,8 @@ def recommend(crit: list[dict], stats: dict[str, dict], prices: dict, split: str
                 needed = _needed_output_tokens(ref, cand, prices, bar)
                 text += (f" To reach it, the candidate's answers would need to be {_pct(shorter)} shorter: "
                          f"{now:.0f} mean output tokens now, {needed:.0f} needed (reasoning included).")
-    if split != "test":
-        text = f"Provisional (split: {split or 'all'}, not the test set): {text}"
+    if split and split != "test":
+        text = f"Provisional (split: {split}, not the test set): {text}"
     return {"decision": decision, "reason": reason, "text": text, "to_confirm": to_confirm}
 
 
@@ -336,8 +337,8 @@ def _tok(x):
 
 def render(manifest: dict, stats: dict[str, dict], pair: dict | None, crit: list[dict],
            prices: dict, source: dict | None = None, costs: dict | None = None,
-           rec: dict | None = None) -> str:
-    source = source or {"source": "argument", "as_of": None, "url": None}
+           rec: dict | None = None, sensitivity: dict | None = None) -> str:
+    source = source or {"as_of": config.PRICES_AS_OF, "url": config.PRICES_URL}
     ref = stats.get(criteria.REFERENCE)
     costs = costs or {sid: cost_block(sid, s, ref, prices) for sid, s in stats.items()}
     lines = [f"# Experiment {manifest['name']}", ""]
@@ -361,15 +362,10 @@ def render(manifest: dict, stats: dict[str, dict], pair: dict | None, crit: list
             f"{'-' if cost is None else f'${cost:.4f}'} |")
 
     bar = criteria.BARS["cost_cut_min"]
-    if source["source"] == "config":
-        heading = f"Groq list prices as of {source['as_of']}"
-        limits = (f"Cost uses Groq list prices as of {source['as_of']} ({source['url']}), "
-                  "in USD per 1M tokens, with no cache discount. "
-                  "Prices change, so this cost result holds for those prices only.")
-    else:
-        heading = f"prices from {source['source']}"
-        limits = (f"Cost uses prices from {source['source']}, not the committed list prices. "
-                  "Prices change, so this cost result holds for those prices only.")
+    heading = f"Groq list prices as of {source['as_of']}"
+    limits = (f"Cost uses Groq list prices as of {source['as_of']} ({source['url']}), "
+              "in USD per 1M tokens, with no cache discount. "
+              "Prices change, so this cost result holds for those prices only.")
     lines += ["", f"## Cost ({heading})", "",
               "| System | Model | Effort | Mean input tokens | Mean output tokens (incl. reasoning) | "
               "Mean reasoning tokens | Cost per 1k queries | Per run | Cut vs reference | "
@@ -388,6 +384,15 @@ def render(manifest: dict, stats: dict[str, dict], pair: dict | None, crit: list
     if over:
         lines += ["", f"Warning: {over} rows report more reasoning tokens than completion tokens. "
                       "Cost counts completion tokens only and may be too low."]
+
+    if sensitivity:
+        lines += ["", f"## Sensitivity (prices from {sensitivity['source']})", "",
+                  "For information only. These prices do not change the cost criterion, the decision rule or "
+                  "the recommendation, which use the committed list prices above.", "",
+                  "| System | Model | Cost per 1k queries | Cut vs reference |", "| --- | --- | --- | --- |"]
+        for sid, s in ranked:
+            c = sensitivity["systems"][sid]
+            lines.append(f"| {sid} | {s['model']} | {_usd(c['per_1k'])} | {_pct(c['cut_vs_reference'])} |")
 
     slices = sorted({sl for s in stats.values() for sl in s["slices"]})
     lines += ["", "## Pass rate by slice", "", "| System | " + " | ".join(slices) + " |",
@@ -432,30 +437,37 @@ def render(manifest: dict, stats: dict[str, dict], pair: dict | None, crit: list
 
 
 def summarize(folder: Path, prices: dict | None = None, source: str | None = None) -> tuple[str, dict]:
-    """`prices` None uses config.PRICES. A dict replaces them; `source` names where it came
-    from (main passes the --prices file path), "argument" by default."""
-    if prices is None:
-        prices = config.PRICES
-        src = {"source": "config", "as_of": config.PRICES_AS_OF, "url": config.PRICES_URL}
-    else:
-        src = {"source": source or "argument", "as_of": None, "url": None}
+    """Summarise an experiment. Cost, the criteria and the recommendation always use the
+    committed config.PRICES. `prices`, if given, only adds a sensitivity section; `source`
+    names where it came from (main passes the --prices file path), "argument" by default."""
+    committed = config.PRICES
+    src = {"source": "config", "as_of": config.PRICES_AS_OF, "url": config.PRICES_URL}
     manifest, runs = load_experiment(folder)
     stats = {sid: system_stats(rs) for sid, rs in runs.items()}
     pair = paired(runs.get(criteria.REFERENCE, []), runs.get(criteria.CANDIDATE, []))
-    crit = check_criteria(stats, pair, prices)
-    costs = {sid: cost_block(sid, s, stats.get(criteria.REFERENCE), prices) for sid, s in stats.items()}
+    crit = check_criteria(stats, pair, committed)
+    ref = stats.get(criteria.REFERENCE)
+    costs = {sid: cost_block(sid, s, ref, committed) for sid, s in stats.items()}
     for sid, s in stats.items():
         s["cost"] = costs[sid]
-    rec = recommend(crit, stats, prices, manifest.get("split"))
+    rec = recommend(crit, stats, committed, manifest.get("split"))
     summary = {"name": manifest["name"], "systems": stats, "paired": pair, "criteria": crit,
-               "prices": {**src, "table": prices}, "recommendation": rec}
-    return render(manifest, stats, pair, crit, prices, src, costs, rec), summary
+               "prices": {**src, "table": committed}, "recommendation": rec}
+    sensitivity = None
+    if prices is not None:
+        other = {sid: cost_block(sid, s, ref, prices) for sid, s in stats.items()}
+        sensitivity = {"source": source or "argument", "table": prices, "affects_decision": False,
+                       "systems": {sid: {"per_1k": c["per_1k"], "cut_vs_reference": c["cut_vs_reference"]}
+                                   for sid, c in other.items()}}
+        summary["sensitivity"] = sensitivity
+    return render(manifest, stats, pair, crit, committed, src, costs, rec, sensitivity), summary
 
 
 def main(argv: list[str] | None = None) -> int:
     p = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     p.add_argument("folder", help="Experiment folder containing manifest.json")
-    p.add_argument("--prices", help="Optional JSON of USD per 1M tokens per model; replaces config.PRICES")
+    p.add_argument("--prices", help="Optional JSON of USD per 1M tokens per model, shown as a sensitivity "
+                                         "section; the decision always uses config.PRICES")
     p.add_argument("--out", help="Also write the markdown here")
     args = p.parse_args(argv)
 

@@ -211,7 +211,8 @@ class TestCost(CostTestCase):
 
 class TestRecommendation(CostTestCase):
     def test_a8_recommend_switch(self):
-        markdown, summary, crit = self.run_summary({REF: (BIG, None, [rows()]), CAND: (SMALL, None, [rows()])})
+        markdown, summary, crit = self.run_summary({REF: (BIG, None, [rows()]),
+                                                    CAND: (SMALL, None, [rows()])})
         rec = summary["recommendation"]
         self.assertEqual(rec["decision"], "switch")
         self.assertIsNone(rec["reason"])
@@ -246,7 +247,8 @@ class TestRecommendation(CostTestCase):
 
     def test_a10_recommend_keep_on_quality(self):
         worse = [True, False, True, True]   # a 25-point drop, on an easy item (safety still passes)
-        _, summary, crit = self.run_summary({REF: (BIG, None, [rows()]), CAND: (SMALL, None, [rows(passed=worse)])})
+        _, summary, crit = self.run_summary({REF: (BIG, None, [rows()]),
+                                             CAND: (SMALL, None, [rows(passed=worse)])})
         rec = summary["recommendation"]
         self.assertFalse(crit["Answer quality (drop vs reference)"]["met"])
         self.assertEqual((rec["decision"], rec["reason"]), ("keep", "quality"))
@@ -288,7 +290,8 @@ class TestRecommendation(CostTestCase):
         folder = write_experiment(self.dir / "o", {REF: (BIG, None, [rows()]), CAND: (SMALL, None, [rows()]),
                                                    "qwen27b": ("qwen/qwen3.8-27b", None, [rows()])})
         prices_file = self.dir / "other.json"
-        prices_file.write_text(json.dumps({SMALL: {"input": 0.1, "output": 0.2}, BIG: {"input": 1.0, "output": 1.0}}))
+        prices_file.write_text(json.dumps({SMALL: {"input": 0.1, "output": 0.2},
+                                           BIG: {"input": 1.0, "output": 1.0}}))
         out = io.StringIO()
         with contextlib.redirect_stdout(out):
             self.assertEqual(summarize.main([str(folder), "--prices", str(prices_file)]), 0)
@@ -302,7 +305,8 @@ class TestRecommendation(CostTestCase):
                          if line.startswith("| qwen27b |"))
         self.assertIn("| - |", qwen_line)
 
-        default, _, _ = self.run_summary({REF: (BIG, None, [rows()]), CAND: (SMALL, None, [rows()])}, name="d")
+        default, _, _ = self.run_summary({REF: (BIG, None, [rows()]), CAND: (SMALL, None, [rows()])},
+                                         name="d")
         for text in ("2026-12-12", "https://groq.com/pricing", "Prices change"):
             self.assertIn(text, default)
         self.assertNotIn("Warning:", default)
@@ -325,7 +329,8 @@ def run_texts(doc: str) -> list[str]:
     (which starts a new run) can split it."""
     import re
 
-    return ["".join(re.findall(r"<w:t[^>]*>(.*?)</w:t>", r, re.S)) for r in re.findall(r"<w:r>(.*?)</w:r>", doc, re.S)]
+    runs = re.findall(r"<w:r>(.*?)</w:r>", doc, re.S)
+    return ["".join(re.findall(r"<w:t[^>]*>(.*?)</w:t>", r, re.S)) for r in runs]
 
 
 class TestDocsAndLint(unittest.TestCase):

@@ -79,9 +79,10 @@ def system_stats(runs: list[dict]) -> dict:
     per_run_tokens = []
     for run in runs:
         run_rows = [r for r in run["results"] if _has_tokens(r)]
+        n = len(run_rows)
         per_run_tokens.append({
-            "prompt": sum(r["tokens"]["prompt"] for r in run_rows) / len(run_rows) if run_rows else None,
-            "completion": sum(r["tokens"]["completion"] for r in run_rows) / len(run_rows) if run_rows else None,
+            "prompt": sum(r["tokens"]["prompt"] for r in run_rows) / n if n else None,
+            "completion": sum(r["tokens"]["completion"] for r in run_rows) / n if n else None,
         })
     config_ = runs[0]["config"]
     model = config_.get("model")
@@ -243,7 +244,8 @@ def check_criteria(stats: dict[str, dict], pair: dict | None, prices: dict) -> l
         c_ref, c_cand = cost_per_1k(ref, prices), cost_per_1k(cand, prices)
         cut = (1 - c_cand / c_ref) if c_ref and c_cand is not None else None
         unpriced = [s["model"] for s in (ref, cand) if not prices.get(s["model"] or "")]
-        note = "" if cut is not None else (f"no price for {', '.join(unpriced)}" if unpriced else "no token counts")
+        note = ("" if cut is not None
+                else f"no price for {', '.join(unpriced)}" if unpriced else "no token counts")
         add("Cost cut vs reference", cut, f">= {bars['cost_cut_min']:.0%}",
             None if cut is None else cut >= bars["cost_cut_min"], note, key="cost_cut_min")
     add("Judge validity (kappa)", None, f">= {bars['judge_kappa_min']}", None, "from the agreement study",
@@ -286,8 +288,8 @@ def recommend(crit: list[dict], stats: dict[str, dict], prices: dict, split: str
                 if row is None or row["met"] is None:
                     missing.append(row["criterion"] if row else key)
             if cut is None:
-                missing.append("Cost cut vs reference" + (f" ({cost_row['note']})" if cost_row and cost_row["note"]
-                                                          else ""))
+                note = f" ({cost_row['note']})" if cost_row and cost_row["note"] else ""
+                missing.append("Cost cut vs reference" + note)
         if missing:
             text = f"Not decided yet. Not measured: {'; '.join(missing)}."
         elif cut >= bar:
@@ -336,7 +338,8 @@ def render(manifest: dict, stats: dict[str, dict], pair: dict | None, crit: list
            prices: dict, source: dict | None = None, costs: dict | None = None,
            rec: dict | None = None) -> str:
     source = source or {"source": "argument", "as_of": None, "url": None}
-    costs = costs or {sid: cost_block(sid, s, stats.get(criteria.REFERENCE), prices) for sid, s in stats.items()}
+    ref = stats.get(criteria.REFERENCE)
+    costs = costs or {sid: cost_block(sid, s, ref, prices) for sid, s in stats.items()}
     lines = [f"# Experiment {manifest['name']}", ""]
     commit = (manifest.get("git_commit") or {}).get("sha")
     judge = manifest.get("judge", {})
@@ -360,23 +363,25 @@ def render(manifest: dict, stats: dict[str, dict], pair: dict | None, crit: list
     bar = criteria.BARS["cost_cut_min"]
     if source["source"] == "config":
         heading = f"Groq list prices as of {source['as_of']}"
-        limits = (f"Cost uses Groq list prices as of {source['as_of']} ({source['url']}), in USD per 1M tokens, "
-                  "with no cache discount. Prices change, so this cost result holds for those prices only.")
+        limits = (f"Cost uses Groq list prices as of {source['as_of']} ({source['url']}), "
+                  "in USD per 1M tokens, with no cache discount. "
+                  "Prices change, so this cost result holds for those prices only.")
     else:
         heading = f"prices from {source['source']}"
         limits = (f"Cost uses prices from {source['source']}, not the committed list prices. "
                   "Prices change, so this cost result holds for those prices only.")
     lines += ["", f"## Cost ({heading})", "",
               "| System | Model | Effort | Mean input tokens | Mean output tokens (incl. reasoning) | "
-              f"Mean reasoning tokens | Cost per 1k queries | Per run | Cut vs reference | Meets {bar:.0%} bar | "
-              "Cost per 1k correct answers |",
+              "Mean reasoning tokens | Cost per 1k queries | Per run | Cut vs reference | "
+              f"Meets {bar:.0%} bar | Cost per 1k correct answers |",
               "| --- |" + " --- |" * 10]
     for sid, s in ranked:
         c, tok = costs[sid], s["mean_tokens"]
         per_run = ", ".join(_usd(x) for x in c["per_run"]) if c["per_run"] else "-"
         meets = {True: "yes", False: "NO", None: "-"}[c["meets_cost_bar"]]
         lines.append(f"| {sid} | {s['model']} | {s['effort'] or '-'} | {_tok(tok['prompt'])} | "
-                     f"{_tok(tok['completion'])} | {_tok(tok['reasoning'])} | {_usd(c['per_1k'])} | {per_run} | "
+                     f"{_tok(tok['completion'])} | {_tok(tok['reasoning'])} | {_usd(c['per_1k'])} | "
+                     f"{per_run} | "
                      f"{_pct(c['cut_vs_reference'])} | {meets} | {_usd(c['per_1k_correct'])} |")
     lines += ["", limits]
     over = sum(s["reasoning_over_completion"] for s in stats.values() if prices.get(s["model"] or ""))

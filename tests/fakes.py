@@ -33,7 +33,8 @@ class FakeGroq:
             usage = SimpleNamespace(prompt_tokens=10, completion_tokens=5, total_tokens=15)
         else:
             u = self._usage(kwargs) if callable(self._usage) else self._usage
-            usage = SimpleNamespace(prompt_tokens=u["prompt_tokens"], completion_tokens=u["completion_tokens"],
+            usage = SimpleNamespace(prompt_tokens=u["prompt_tokens"],
+                                    completion_tokens=u["completion_tokens"],
                                     total_tokens=u["prompt_tokens"] + u["completion_tokens"])
             if "reasoning_tokens" in u:
                 usage.completion_tokens_details = SimpleNamespace(reasoning_tokens=u["reasoning_tokens"])

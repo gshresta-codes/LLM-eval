@@ -76,8 +76,9 @@ def package(src, out):
     names = sorted((p.relative_to(src).as_posix() for p in src.rglob("*") if p.is_file()),
                    key=lambda n: (n != "[Content_Types].xml", n))
     with zipfile.ZipFile(out, "w", zipfile.ZIP_DEFLATED) as z:
-        for n in names:
-            z.write(src / n, n)
+        for n in names:  # fixed timestamps, so two builds of the same inputs are byte-identical
+            z.writestr(zipfile.ZipInfo(n, date_time=(2026, 1, 1, 0, 0, 0)), (src / n).read_bytes(),
+                       compress_type=zipfile.ZIP_DEFLATED)
     with zipfile.ZipFile(out) as z:
         for n in names:
             if n.endswith((".xml", ".rels")):

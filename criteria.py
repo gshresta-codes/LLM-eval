@@ -33,10 +33,10 @@ BARS = {
     "judge_bias_max": 0.2,
     # Candidate p95 latency in ms.
     "p95_latency_ms_max": 2000,
-    # Cost cut needed for the swap to be worth it. Switching models costs a week of
-    # engineering and re-testing, plus the risk of worse answers; below a 40% saving that
-    # is not worth it for a customer-facing assistant. At list prices with the same
-    # number of tokens, the switch saves about 49% (config.PRICES).
+    # Cost cut needed for the swap to be worth it. Switching models costs a
+    # week of engineering and re-testing, plus the risk of worse answers; below a 40%
+    # saving that is not worth it for a customer-facing assistant. At list prices with
+    # the same number of tokens, the switch saves about 49% (config.PRICES).
     "cost_cut_min": 0.40,
     # Spread (max - min) of pass rate across repeated runs.
     "stability_spread_max": 0.03,

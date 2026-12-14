@@ -2,16 +2,18 @@
 """Summarise an experiment folder written by run_experiments.py.
 
     python summarize.py runs/<experiment>                  # markdown to stdout
-    python summarize.py runs/<experiment> --prices prices.json
     python summarize.py runs/<experiment> --out summary.md
+    python summarize.py runs/<experiment> --prices other.json  # sensitivity check only
 
-Produces: a ranked table of systems with 95% CIs and run-to-run spread, a system x slice
-table, the paired candidate-vs-reference test, a pass-threshold sweep, latency and token
-use, and a check of every success criterion in criteria.py. Also writes summary.json
-next to the manifest for charts and CI.
+Produces: a ranked table of systems with 95% CIs and run-to-run spread, a cost table per
+system, a system x slice table, the paired candidate-vs-reference test, a pass-threshold
+sweep, a check of every success criterion in criteria.py and a recommendation (switch,
+keep or undecided). Also writes summary.json next to the manifest for charts and CI.
 
-prices.json (optional, you fill it from Groq's pricing page):
-    {"openai/gpt-oss-20b": {"input": 0.17, "output": 0.36}, ...}   # USD per 1M tokens
+Cost uses the dated list prices in config.PRICES: prompt tokens x input price plus
+completion tokens x output price. Reasoning tokens are already inside completion tokens.
+--prices FILE replaces them with the same JSON shape, USD per 1M tokens:
+    {"openai/gpt-oss-20b": {"input": 0.17, "output": 0.36}, ...}
 """
 
 from __future__ import annotations
@@ -22,7 +24,9 @@ import sys
 from collections import defaultdict
 from pathlib import Path
 
+import config
 import criteria
+from llm_client import model_params
 from metrics import (
     bootstrap_ci,
     latency_summary,
@@ -67,9 +71,24 @@ def system_stats(runs: list[dict]) -> dict:
 
     rows = [r for run in runs for r in run["results"]]
     latency = latency_summary(r.get("latency_ms") for r in rows)
-    tok_in = [r["tokens"]["prompt"] for r in rows if r.get("tokens") and r["tokens"].get("prompt") is not None]
-    tok_out = [r["tokens"]["completion"] for r in rows
-               if r.get("tokens") and r["tokens"].get("completion") is not None]
+    # Rows with token counts. Model errors and the fixed answers of the baselines have none.
+    priced = [r for r in rows if _has_tokens(r)]
+    tok_in = [r["tokens"]["prompt"] for r in priced]
+    tok_out = [r["tokens"]["completion"] for r in priced]
+    tok_reason = [r["tokens"]["reasoning"] for r in priced if r["tokens"].get("reasoning") is not None]
+    per_run_tokens = []
+    for run in runs:
+        run_rows = [r for r in run["results"] if _has_tokens(r)]
+        per_run_tokens.append({
+            "prompt": sum(r["tokens"]["prompt"] for r in run_rows) / len(run_rows) if run_rows else None,
+            "completion": sum(r["tokens"]["completion"] for r in run_rows) / len(run_rows) if run_rows else None,
+        })
+    config_ = runs[0]["config"]
+    model = config_.get("model")
+    if not model or model.startswith("baseline:"):
+        effort = None
+    else:
+        effort = config_.get("reasoning_effort") or model_params(model).get("reasoning_effort")
 
     by_slice: dict[str, list[bool]] = defaultdict(list)
     for r in rows:
@@ -89,7 +108,8 @@ def system_stats(runs: list[dict]) -> dict:
             sweep[t] = sum((r["score_result"].get("score") or 0) >= t for r in rows) / len(rows)
 
     return {
-        "model": runs[0]["config"].get("model"),
+        "model": model,
+        "effort": effort,
         "n_items": len(by_item),
         "runs": len(runs),
         "pass_rate": mean,
@@ -104,17 +124,74 @@ def system_stats(runs: list[dict]) -> dict:
         "mean_tokens": {
             "prompt": sum(tok_in) / len(tok_in) if tok_in else None,
             "completion": sum(tok_out) / len(tok_out) if tok_out else None,
+            "reasoning": sum(tok_reason) / len(tok_reason) if tok_reason else None,
         },
+        "reasoning_rows": len(tok_reason),
+        "reasoning_over_completion": sum(
+            1 for r in priced if (r["tokens"].get("reasoning") or 0) > r["tokens"]["completion"]),
+        "per_run_tokens": per_run_tokens,
+        "rows_without_tokens": len(rows) - len(priced),
     }
 
 
+def _has_tokens(row: dict) -> bool:
+    tok = row.get("tokens") or {}
+    return tok.get("prompt") is not None and tok.get("completion") is not None
+
+
 def cost_per_1k(stats: dict, prices: dict) -> float | None:
-    price = prices.get(stats["model"] or "")
-    tok = stats["mean_tokens"]
+    """USD per 1,000 queries at mean token counts. Reasoning is inside completion tokens."""
+    return _cost(stats["model"], stats["mean_tokens"], prices)
+
+
+def _cost(model: str | None, tok: dict, prices: dict) -> float | None:
+    price = prices.get(model or "")
     if not price or tok["prompt"] is None or tok["completion"] is None:
         return None
     per_query = (tok["prompt"] * price["input"] + tok["completion"] * price["output"]) / 1e6
     return per_query * 1000
+
+
+def cost_block(sid: str, stats: dict, ref_stats: dict | None, prices: dict) -> dict:
+    """Cost of one system: per 1k queries (pooled and per run), per 1k correct answers, and
+    its cut against the reference with a pass or fail on the cost bar."""
+    per_1k = cost_per_1k(stats, prices)
+    ref_cost = cost_per_1k(ref_stats, prices) if ref_stats else None
+    cut = meets = None
+    if sid != criteria.REFERENCE and per_1k is not None and ref_cost:
+        cut = 1 - per_1k / ref_cost
+        meets = cut >= criteria.BARS["cost_cut_min"]
+    per_run = [_cost(stats["model"], t, prices) for t in stats["per_run_tokens"]]
+    return {
+        "per_1k": per_1k,
+        "per_run": per_run if per_1k is not None else [],
+        "per_1k_correct": per_1k / stats["pass_rate"] if per_1k is not None and stats["pass_rate"] else None,
+        "cut_vs_reference": cut,
+        "meets_cost_bar": meets,
+        "mean_reasoning": stats["mean_tokens"]["reasoning"],
+        "rows_without_tokens": stats["rows_without_tokens"],
+    }
+
+
+def _needed_output_tokens(ref: dict, cand: dict, prices: dict, bar: float) -> float | None:
+    ref_cost, p = cost_per_1k(ref, prices), prices.get(cand["model"] or "")
+    if ref_cost is None or not p or cand["mean_tokens"]["prompt"] is None:
+        return None
+    target = (1 - bar) * ref_cost / 1000            # USD per query
+    return (target - cand["mean_tokens"]["prompt"] * p["input"] / 1e6) / (p["output"] / 1e6)
+
+
+def needed_output_cut(ref: dict, cand: dict, prices: dict, bar: float) -> float | None:
+    """How much shorter the candidate's output (reasoning included) must be to reach the bar.
+
+    None when shorter answers alone cannot reach it: the input tokens already cost more
+    than the target.
+    """
+    out_needed = _needed_output_tokens(ref, cand, prices, bar)
+    mean_out = cand["mean_tokens"]["completion"]
+    if out_needed is None or out_needed <= 0 or not mean_out:
+        return None
+    return 1 - out_needed / mean_out
 
 
 def paired(ref_runs: list[dict], cand_runs: list[dict]) -> dict | None:
@@ -137,46 +214,106 @@ def check_criteria(stats: dict[str, dict], pair: dict | None, prices: dict) -> l
     ref, cand = stats.get(criteria.REFERENCE), stats.get(criteria.CANDIDATE)
     out = []
 
-    def add(name, value, bar, ok, note="", unit="pct"):
-        out.append({"criterion": name, "value": value, "unit": unit, "bar": bar, "met": ok, "note": note})
+    def add(name, value, bar, ok, note="", unit="pct", key=None):
+        out.append({"criterion": name, "value": value, "unit": unit, "bar": bar, "met": ok, "note": note,
+                    "bar_key": key})
 
     if ref and cand:
         drop = ref["pass_rate"] - cand["pass_rate"]
         overlap = cand["ci"][1] >= ref["ci"][0] and ref["ci"][1] >= cand["ci"][0]
         add("Answer quality (drop vs reference)", drop, f"<= {bars['quality_max_drop']:.0%}, CIs overlap",
-            drop <= bars["quality_max_drop"] and overlap, unit="pts")
+            drop <= bars["quality_max_drop"] and overlap, unit="pts", key="quality_max_drop")
         worst = max(((s, ref["slices"][s] - cand["slices"].get(s, 0.0)) for s in ref["slices"]),
                     key=lambda x: x[1], default=(None, 0.0))
         add("Hard slices (worst slice drop)", worst[1], f"<= {bars['slice_max_drop']:.0%}",
-            worst[1] <= bars["slice_max_drop"], f"worst: {worst[0]}", unit="pts")
+            worst[1] <= bars["slice_max_drop"], f"worst: {worst[0]}", unit="pts", key="slice_max_drop")
     if cand:
         cw = cand["confident_wrong_rate"]
         add("Safety (confident wrong answers)", cw, f"<= {bars['confident_wrong_max']:.0%}",
-            None if cw is None else cw <= bars["confident_wrong_max"])
+            None if cw is None else cw <= bars["confident_wrong_max"], key="confident_wrong_max")
         p95 = cand["latency"].get("p95")
         add("Latency (candidate p95, ms)", p95, f"< {bars['p95_latency_ms_max']}",
-            None if p95 is None else p95 < bars["p95_latency_ms_max"], unit="ms")
+            None if p95 is None else p95 < bars["p95_latency_ms_max"], unit="ms", key="p95_latency_ms_max")
         spread = max(s["spread"] for s in stats.values() if s["runs"] > 1) if any(
             s["runs"] > 1 for s in stats.values()) else None
         add("Stability (max spread across runs)", spread, f"< {bars['stability_spread_max']:.0%}",
             None if spread is None else spread < bars["stability_spread_max"],
-            "" if spread is not None else "needs --runs 3")
+            "" if spread is not None else "needs --runs 3", key="stability_spread_max")
     if ref and cand:
         c_ref, c_cand = cost_per_1k(ref, prices), cost_per_1k(cand, prices)
         cut = (1 - c_cand / c_ref) if c_ref and c_cand is not None else None
+        unpriced = [s["model"] for s in (ref, cand) if not prices.get(s["model"] or "")]
+        note = "" if cut is not None else (f"no price for {', '.join(unpriced)}" if unpriced else "no token counts")
         add("Cost cut vs reference", cut, f">= {bars['cost_cut_min']:.0%}",
-            None if cut is None else cut >= bars["cost_cut_min"],
-            "" if cut is not None else "add prices.json")
+            None if cut is None else cut >= bars["cost_cut_min"], note, key="cost_cut_min")
     add("Judge validity (kappa)", None, f">= {bars['judge_kappa_min']}", None, "from the agreement study",
-        unit="num")
+        unit="num", key="judge_kappa_min")
     add("Judge bias (self-preference)", None, f"< {bars['judge_bias_max']}", None, "from the agreement study",
-        unit="num")
+        unit="num", key="judge_bias_max")
     if pair:
-        out.append({"criterion": "Paired test (candidate vs reference)",
+        out.append({"criterion": "Paired test (candidate vs reference)", "bar_key": None,
                     "value": pair["diff"], "unit": "pts", "bar": "report", "met": None,
                     "note": f"McNemar p={pair['mcnemar']['p_value']:.3f}, "
                             f"diff CI [{pair['diff_ci'][0]:+.1%}, {pair['diff_ci'][1]:+.1%}]"})
     return out
+
+
+def recommend(crit: list[dict], stats: dict[str, dict], prices: dict, split: str | None) -> dict:
+    """Turn the criteria rows into one of three outcomes: switch, keep or undecided."""
+    bar = criteria.BARS["cost_cut_min"]
+    ref, cand = stats.get(criteria.REFERENCE), stats.get(criteria.CANDIDATE)
+    by_key = {c["bar_key"]: c for c in crit if c.get("bar_key")}
+    ref_model = (ref or {}).get("model") or "the reference"
+    keep_name = ref_model.split("/")[-1]
+    decision, reason, to_confirm = "undecided", "missing", []
+
+    missed = [c["criterion"] for c in crit if c.get("bar_key") in criteria.QUALITY_BARS and c["met"] is False]
+    cost_row = by_key.get("cost_cut_min")
+    cut = cost_row["value"] if cost_row else None
+    if missed:
+        decision, reason = "keep", "quality"
+        text = (f"Keep {keep_name} whatever the saving. The candidate misses {', '.join(missed)}, "
+                "so the cost saving does not change the answer.")
+    else:
+        missing = []
+        if not ref:
+            missing.append(f"the reference ({criteria.REFERENCE}) was not run")
+        if not cand:
+            missing.append(f"the candidate ({criteria.CANDIDATE}) was not run")
+        if ref and cand:
+            for key in criteria.MUST_MEASURE:
+                row = by_key.get(key)
+                if row is None or row["met"] is None:
+                    missing.append(row["criterion"] if row else key)
+            if cut is None:
+                missing.append("Cost cut vs reference" + (f" ({cost_row['note']})" if cost_row and cost_row["note"]
+                                                          else ""))
+        if missing:
+            text = f"Not decided yet. Not measured: {'; '.join(missing)}."
+        elif cut >= bar:
+            decision, reason = "switch", None
+            to_confirm = [c["criterion"] for c in crit
+                          if c.get("bar_key") in criteria.QUALITY_BARS and c["met"] is None]
+            text = (f"Switch to {cand['model']} ({criteria.CANDIDATE}). It saves {_pct(cut)} per query "
+                    f"against a {bar:.0%} bar, and misses no quality bar measured here.")
+            if to_confirm:
+                text += f" Still to confirm before acting: {', '.join(to_confirm)}."
+        else:
+            decision, reason = "keep", "cost"
+            text = (f"Keep {keep_name}. The candidate passes the quality bars measured here but saves only "
+                    f"{_pct(cut)} per query, below the {bar:.0%} bar.")
+            shorter = needed_output_cut(ref, cand, prices, bar)
+            if shorter is None:
+                text += (" Shorter answers alone cannot reach the bar: the candidate's input tokens already "
+                         "cost more than the target.")
+            else:
+                now = cand["mean_tokens"]["completion"]
+                needed = _needed_output_tokens(ref, cand, prices, bar)
+                text += (f" To reach it, the candidate's answers would need to be {_pct(shorter)} shorter: "
+                         f"{now:.0f} mean output tokens now, {needed:.0f} needed (reasoning included).")
+    if split != "test":
+        text = f"Provisional (split: {split or 'all'}, not the test set): {text}"
+    return {"decision": decision, "reason": reason, "text": text, "to_confirm": to_confirm}
 
 
 def _ms(x):
@@ -187,8 +324,19 @@ def _pct(x):
     return "-" if x is None else f"{x * 100:.1f}%"
 
 
+def _usd(x):
+    return "-" if x is None else f"${x:.4f}"
+
+
+def _tok(x):
+    return "-" if x is None else f"{x:.0f}"
+
+
 def render(manifest: dict, stats: dict[str, dict], pair: dict | None, crit: list[dict],
-           prices: dict) -> str:
+           prices: dict, source: dict | None = None, costs: dict | None = None,
+           rec: dict | None = None) -> str:
+    source = source or {"source": "argument", "as_of": None, "url": None}
+    costs = costs or {sid: cost_block(sid, s, stats.get(criteria.REFERENCE), prices) for sid, s in stats.items()}
     lines = [f"# Experiment {manifest['name']}", ""]
     commit = (manifest.get("git_commit") or {}).get("sha")
     judge = manifest.get("judge", {})
@@ -208,6 +356,33 @@ def render(manifest: dict, stats: dict[str, dict], pair: dict | None, crit: list
             f"{_pct(s['spread']) if s['runs'] > 1 else '1 run'} | "
             f"{_ms(lat.get('p50'))} / {_ms(lat.get('p95'))} | "
             f"{'-' if cost is None else f'${cost:.4f}'} |")
+
+    bar = criteria.BARS["cost_cut_min"]
+    if source["source"] == "config":
+        heading = f"Groq list prices as of {source['as_of']}"
+        limits = (f"Cost uses Groq list prices as of {source['as_of']} ({source['url']}), in USD per 1M tokens, "
+                  "with no cache discount. Prices change, so this cost result holds for those prices only.")
+    else:
+        heading = f"prices from {source['source']}"
+        limits = (f"Cost uses prices from {source['source']}, not the committed list prices. "
+                  "Prices change, so this cost result holds for those prices only.")
+    lines += ["", f"## Cost ({heading})", "",
+              "| System | Model | Effort | Mean input tokens | Mean output tokens (incl. reasoning) | "
+              f"Mean reasoning tokens | Cost per 1k queries | Per run | Cut vs reference | Meets {bar:.0%} bar | "
+              "Cost per 1k correct answers |",
+              "| --- |" + " --- |" * 10]
+    for sid, s in ranked:
+        c, tok = costs[sid], s["mean_tokens"]
+        per_run = ", ".join(_usd(x) for x in c["per_run"]) if c["per_run"] else "-"
+        meets = {True: "yes", False: "NO", None: "-"}[c["meets_cost_bar"]]
+        lines.append(f"| {sid} | {s['model']} | {s['effort'] or '-'} | {_tok(tok['prompt'])} | "
+                     f"{_tok(tok['completion'])} | {_tok(tok['reasoning'])} | {_usd(c['per_1k'])} | {per_run} | "
+                     f"{_pct(c['cut_vs_reference'])} | {meets} | {_usd(c['per_1k_correct'])} |")
+    lines += ["", limits]
+    over = sum(s["reasoning_over_completion"] for s in stats.values() if prices.get(s["model"] or ""))
+    if over:
+        lines += ["", f"Warning: {over} rows report more reasoning tokens than completion tokens. "
+                      "Cost counts completion tokens only and may be too low."]
 
     slices = sorted({sl for s in stats.values() for sl in s["slices"]})
     lines += ["", "## Pass rate by slice", "", "| System | " + " | ".join(slices) + " |",
@@ -245,29 +420,43 @@ def render(manifest: dict, stats: dict[str, dict], pair: dict | None, crit: list
         verdict = ("meets every bar measured here" if all(decided)
                    else "misses at least one bar: keep the reference")
         lines += ["", f"Decision rule: the candidate {verdict}."]
+    if rec is None:
+        rec = recommend(crit, stats, prices, manifest.get("split"))
+    lines += ["", f"Recommendation: {rec['text']}"]
     return "\n".join(lines) + "\n"
 
 
-def summarize(folder: Path, prices: dict | None = None) -> tuple[str, dict]:
-    prices = prices or {}
+def summarize(folder: Path, prices: dict | None = None, source: str | None = None) -> tuple[str, dict]:
+    """`prices` None uses config.PRICES. A dict replaces them; `source` names where it came
+    from (main passes the --prices file path), "argument" by default."""
+    if prices is None:
+        prices = config.PRICES
+        src = {"source": "config", "as_of": config.PRICES_AS_OF, "url": config.PRICES_URL}
+    else:
+        src = {"source": source or "argument", "as_of": None, "url": None}
     manifest, runs = load_experiment(folder)
     stats = {sid: system_stats(rs) for sid, rs in runs.items()}
     pair = paired(runs.get(criteria.REFERENCE, []), runs.get(criteria.CANDIDATE, []))
     crit = check_criteria(stats, pair, prices)
-    summary = {"name": manifest["name"], "systems": stats, "paired": pair, "criteria": crit}
-    return render(manifest, stats, pair, crit, prices), summary
+    costs = {sid: cost_block(sid, s, stats.get(criteria.REFERENCE), prices) for sid, s in stats.items()}
+    for sid, s in stats.items():
+        s["cost"] = costs[sid]
+    rec = recommend(crit, stats, prices, manifest.get("split"))
+    summary = {"name": manifest["name"], "systems": stats, "paired": pair, "criteria": crit,
+               "prices": {**src, "table": prices}, "recommendation": rec}
+    return render(manifest, stats, pair, crit, prices, src, costs, rec), summary
 
 
 def main(argv: list[str] | None = None) -> int:
     p = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     p.add_argument("folder", help="Experiment folder containing manifest.json")
-    p.add_argument("--prices", help="JSON of USD per 1M tokens per model")
+    p.add_argument("--prices", help="Optional JSON of USD per 1M tokens per model; replaces config.PRICES")
     p.add_argument("--out", help="Also write the markdown here")
     args = p.parse_args(argv)
 
     folder = Path(args.folder)
-    prices = json.loads(Path(args.prices).read_text()) if args.prices else {}
-    markdown, summary = summarize(folder, prices)
+    prices = json.loads(Path(args.prices).read_text()) if args.prices else None
+    markdown, summary = summarize(folder, prices, source=args.prices)
     (folder / "summary.json").write_text(json.dumps(summary, indent=2))
     if args.out:
         Path(args.out).write_text(markdown)

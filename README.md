@@ -70,7 +70,7 @@ list prices, with the same number of tokens, the switch saves about 49%.
    40%, the answer is **keep**, with how much shorter the candidate's answers would need
    to be to reach the bar.
 
-Results on the dev split are marked provisional.
+When the experiment ran on the dev split, the recommendation is marked provisional.
 
 **When the bar was set.** The 40% bar and this cost method were merged before any pilot or
 main run. The evidence is the merge commit's timestamp, which comes earlier than every
@@ -199,10 +199,12 @@ a row with no answer) is redone; pass `--keep-errors` to keep such files as they
 `--force` to redo every file.
 
 Cost per 1,000 queries uses the committed prices in `config.py`, so no extra file is
-needed. `--prices FILE` is optional: it replaces them with another JSON of USD per 1M
-tokens, such as `{"openai/gpt-oss-20b": {"input": 0.17, "output": 0.36}}`, for a
-sensitivity check, and the output says which prices it used. If list prices change after a
-run exists, leave `config.PRICES` alone and use `--prices` instead.
+needed. `--prices FILE` is optional and only for a sensitivity check: it takes another JSON
+of USD per 1M tokens, such as `{"openai/gpt-oss-20b": {"input": 0.30, "output": 0.60}}`,
+and adds a separate "Sensitivity" section with each system's cost and cut under those
+prices. It never changes the cost criterion or the recommendation, which always use the
+committed prices. If list prices change after a run exists, leave `config.PRICES` alone,
+report the change as a limitation and use `--prices` for the sensitivity line.
 
 ### Single runs
 

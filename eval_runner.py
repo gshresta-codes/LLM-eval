@@ -201,11 +201,14 @@ def run_eval(cfg: RunConfig, *, quiet: bool = False, answers: dict[str, str] | N
             score_result = {"method": cfg.scorer, "score": None, "max_score": None,
                             "passed": False, "reason": f"scorer error: {e}"}
 
+        tokens = {"prompt": reply.prompt_tokens, "completion": reply.completion_tokens}
+        if reply.reasoning_tokens is not None:
+            tokens["reasoning"] = reply.reasoning_tokens  # already inside "completion"
         results.append({
             **row,
             "actual": actual,
             "latency_ms": None if reply.cached else reply.latency_ms,
-            "tokens": {"prompt": reply.prompt_tokens, "completion": reply.completion_tokens},
+            "tokens": tokens,
             "cached": reply.cached,
             "checks": checks.run_checks(item, actual),
             "score_result": score_result,

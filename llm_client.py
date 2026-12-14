@@ -81,8 +81,9 @@ class ChatResult:
     text: str
     latency_ms: int | None
     prompt_tokens: int | None = None
-    completion_tokens: int | None = None
+    completion_tokens: int | None = None   # includes reasoning tokens
     cached: bool = False
+    reasoning_tokens: int | None = None    # part of completion_tokens; None when not reported
 
 
 def _is_retryable(exc: Exception) -> bool:
@@ -200,6 +201,7 @@ def chat(
         latency_ms=latency_ms,
         prompt_tokens=getattr(usage, "prompt_tokens", None),
         completion_tokens=getattr(usage, "completion_tokens", None),
+        reasoning_tokens=getattr(getattr(usage, "completion_tokens_details", None), "reasoning_tokens", None),
     )
     if cache is not None:
         cache.put(key, result)

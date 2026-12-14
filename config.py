@@ -24,6 +24,17 @@ MODEL_PARAMS = {
     "qwen/": {"reasoning_effort": "none"},
 }
 
+# Groq list prices in USD per 1M tokens, checked on PRICES_AS_OF at PRICES_URL. They are
+# list prices with no prompt-cache or batch discount. Re-check them by hand before a run,
+# and never change them after a run exists (use summarize.py --prices for a sensitivity
+# line instead). Only these two models have a price: never invent one.
+PRICES_AS_OF = "2026-12-12"
+PRICES_URL = "https://groq.com/pricing"
+PRICES = {
+    "openai/gpt-oss-20b": {"input": 0.17, "output": 0.36},
+    "openai/gpt-oss-120b": {"input": 0.33, "output": 0.71},
+}
+
 # Judge prompt style: "scale5" (1-5 score) or "binary" (CORRECT / INCORRECT)
 JUDGE_MODE = "scale5"
 

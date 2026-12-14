@@ -119,14 +119,14 @@ def sub(title):
 
 # ── tables ─────────────────────────────────────────────────────────────────
 def tcell(content, w, *, fill=None, borders="", valign="top", mar=(90, 120, 90, 120)):
-    t, l, b, r = mar
+    top, left, bottom, right = mar
     pr = f'<w:tcW w:w="{w}" w:type="dxa"/>'
     if borders:
         pr += f"<w:tcBorders>{borders}</w:tcBorders>"
     if fill:
         pr += f'<w:shd w:val="clear" w:color="auto" w:fill="{fill}"/>'
-    pr += (f'<w:tcMar><w:top w:w="{t}" w:type="dxa"/><w:left w:w="{l}" w:type="dxa"/>'
-           f'<w:bottom w:w="{b}" w:type="dxa"/><w:right w:w="{r}" w:type="dxa"/></w:tcMar>')
+    pr += (f'<w:tcMar><w:top w:w="{top}" w:type="dxa"/><w:left w:w="{left}" w:type="dxa"/>'
+           f'<w:bottom w:w="{bottom}" w:type="dxa"/><w:right w:w="{right}" w:type="dxa"/></w:tcMar>')
     pr += f'<w:vAlign w:val="{valign}"/>'
     return f"<w:tc><w:tcPr>{pr}</w:tcPr>{content}</w:tc>"
 
@@ -249,7 +249,7 @@ def code(lines):
     out = ""
     for i, line in enumerate(lines):
         out += para(run(line, face="Consolas", size=9, color=INK), after=0, line=260)
-    borders = f'<w:top w:val="nil"/><w:bottom w:val="nil"/><w:right w:val="nil"/><w:left w:val="nil"/>'
+    borders = '<w:top w:val="nil"/><w:bottom w:val="nil"/><w:right w:val="nil"/><w:left w:val="nil"/>'
     row = "<w:tr>" + tcell(out, CONTENT_W, fill=PANEL, borders=borders, mar=(140, 200, 140, 200)) + "</w:tr>"
     return tbl(row, [CONTENT_W]) + para("", after=120)
 

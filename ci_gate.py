@@ -12,6 +12,9 @@ Fails (exit 1) when:
     above its ceiling, or the judge mislabels a canary in canaries.json. That means the
     grader is broken, not the model, and the report says so.
 
+Empty answers (for example when reasoning uses up max_tokens) only add a warning: they are
+already scored as fails, so they never change the exit code on their own.
+
 Writes a markdown report to --summary (defaults to $GITHUB_STEP_SUMMARY when set).
 """
 
@@ -30,6 +33,7 @@ import eval_runner
 import scorers
 import systems
 from llm_client import AnswerCache, ModelUnavailable, RateLimitExhausted
+from metrics import answer_health
 
 # Floor baselines must stay near zero. The floor may pass genuinely unanswerable items,
 # so its ceiling is the share of those items plus a margin.
@@ -107,11 +111,25 @@ def judge_canaries(cfg: eval_runner.RunConfig, reference: dict, items: list[dict
             "canaries": len(canaries), "mislabelled": mislabelled, "problems": problems}
 
 
+def empty_warning(report: dict) -> str | None:
+    """Warning text when the gate's own run has empty answers, or None."""
+    a = report.get("answers") or {}
+    if not a.get("empty"):
+        return None
+    hit = "" if a.get("hit_token_limit") is None else f" ({a['hit_token_limit']} hit the token limit)"
+    return (f"Warning: {a['empty']} of {a['answered']} answers came back empty{hit}. Empty answers are "
+            "scored as fails, so a drop in pass rate may come from the token limit rather than "
+            "answer quality.")
+
+
 def render(report: dict) -> str:
     lines = ["# Eval regression gate", ""]
     verdict = "PASSED" if report["ok"] else "FAILED"
     lines.append(f"**{verdict}** · {report['run_name']} on the {report['split']} split "
                  f"({report['n_items']} items) · judge {report['judge']}")
+    warning = empty_warning(report)
+    if warning:
+        lines.append(warning)
     lines.append("")
     if report["failures"]:
         lines.append("Failures:")
@@ -179,6 +197,7 @@ def run_gate(args: argparse.Namespace) -> tuple[int, dict]:
         "failures": failures,
         "canary": canary,
         "comparison_md": comparison_md,
+        "answers": answer_health(current["results"]),
     }
     return (0 if report["ok"] or args.update_baseline else 1), report
 
@@ -237,6 +256,9 @@ def main(argv: list[str] | None = None) -> int:
         print(f"::error::{exc}")
         _emit(markdown, args.summary)
         return 1
+    warning = empty_warning(report)
+    if warning:
+        print(f"::warning::{warning}")
     markdown = render(report)
     _emit(markdown, args.summary)
     (Path(args.out_dir) / "gate.json").write_text(json.dumps(report, indent=2))

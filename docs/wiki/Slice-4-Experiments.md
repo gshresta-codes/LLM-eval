@@ -56,5 +56,5 @@ Suite on this branch: 121 tests, OK.
 ## Before a real run
 
 - Check Groq's model list. The gpt-oss models may change or be deprecated.
-- Fill `prices.json` from Groq's pricing page so the cost criterion can be judged.  *Superseded by Slice 12: the cost bar is now 40% and prices live in config.py.*
+- Fill `prices.json` from Groq's pricing page so the cost criterion can be judged.  *Superseded by Slice 12: prices now live in config.py; no prices.json is needed.*
 - Estimated cost (`--dry-run`): the 200-item test set × 8 systems × 3 runs is 3,600 answer calls (the floor and shuffled baselines make none) plus 4,800 judge calls. Adding `--ablations all` brings it to about 12,600. Spread that over a few days.

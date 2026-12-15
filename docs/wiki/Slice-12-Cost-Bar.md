@@ -42,7 +42,7 @@ All in `tests/test_cost.py`, offline. Summary tests write result files directly;
 
 ## Open points
 
-- **The reasoning-token finding is not confirmed against the live API.** One `reasoning_effort: "high"` request to gpt-oss-20b before the main run would confirm `completion_tokens >= reasoning_tokens`. One community report says Groq's Responses API returned `reasoning_tokens: 0` for gpt-oss-120b, so zero or missing values are shown as reported and never estimated.
+- **The reasoning-token finding is not confirmed against the live API.** One `reasoning_effort: "high"` request to gpt-oss-20b before the main run would confirm `completion_tokens >= reasoning_tokens`. One community report says Groq's Responses API returned `reasoning_tokens: 0` for gpt-oss-120b, so zero or missing values are shown as reported and never estimated.  *Confirmed in Slice 13 by a request on 2026-12-14: reasoning is inside completion tokens.*
 - **No price check in CI.** Groq has no pricing API, and its pricing page renders the numbers with JavaScript. Prices carry a date and a link instead; re-check them by hand before the main run, and if they changed after a run exists, report it and use `--prices` for a sensitivity line rather than editing `config.PRICES`.
 - **No 20B high-effort system.** The per-system cost bar is ready for one if it is added later.
 - **qwen27b is unpriced** and shows `-`.

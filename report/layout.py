@@ -361,8 +361,9 @@ add(data_table(["System", "Model", "Why it is here"], [
     ["“I don't know”", "none", "Baseline that should only pass unanswerable items"],
     ["Shuffled", "none", "Baseline that should fail almost everything"],
 ], [2600, 2200, 4560]))
-add(p("On top of these, four variations of the reference are run: a higher temperature, a shorter answer limit, "
-      "no system prompt, and a judge from the same family, to see how much each choice moves the result."))
+add(p("On top of these, four variations of the reference are run: a higher temperature, a tight token limit, "
+      "which covers the model's reasoning as well as its answer, no system prompt, and a judge from the same "
+      "family, to see how much each choice moves the result."))
 add(sub("How answers are graded"))
 add(p("The judge is Qwen 3.8 27B, chosen because it comes from a different family than the two models being "
       "compared. It reads the question, the reference answer, the rubric and the response, writes a one-line "
@@ -467,10 +468,10 @@ add(p("Groq's free tier limits how many requests and tokens each model can use p
 
 # 07 How it is built
 add(section("How the project is built"))
-add(p("The upgrade was done in thirteen small, reviewed steps, each with its own pull request, written acceptance "
+add(p("The upgrade was done in fourteen small, reviewed steps, each with its own pull request, written acceptance "
       "criteria, an independent check and a wiki page. That made it slower to build and much easier to trust."))
 add(data_table(["Safeguard", "What it does"], [
-    ["Unit tests", "205 offline tests with a fake API client, run on every push"],
+    ["Unit tests", "219 offline tests with a fake API client, run on every push"],
     ["Regression check", "Runs the 40 tuning questions on any pull request that could change scores"],
     ["Model check", "Every Monday, confirms each model the project uses is still served"],
     ["Drift check", "Every Monday, reruns the test set and compares with last week"],
@@ -492,6 +493,8 @@ add(bullets([
     "Cost uses Groq's list prices from 12 December 2026. Prices change, so the cost result holds for those "
     "prices only. Groq has no pricing API, so there is no automatic price check; prices are checked by hand "
     "before the main run.",
+    "For these models the token limit covers hidden reasoning as well as the answer, so a long reasoning step "
+    "can leave the answer empty. The summary counts empty and cut-off answers for every system.",
     "The numbers in Section 4 are from one run of 40 questions. They show the pipeline works; they are not "
     "evidence about the decision.",
 ]))

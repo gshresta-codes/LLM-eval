@@ -187,6 +187,8 @@ def run_eval(cfg: RunConfig, *, quiet: bool = False, answers: dict[str, str] | N
         actual = reply.text
         tag = "cached" if reply.cached else ("fixed" if answers is not None else f"{reply.latency_ms}ms")
         say(f"  -> Response ({tag}): {actual[:80]}{'...' if len(actual) > 80 else ''}")
+        if actual == "":
+            say(f"  ! Empty answer (finish_reason: {reply.finish_reason or 'not reported'})")
 
         error_kind = None
         try:
@@ -204,7 +206,7 @@ def run_eval(cfg: RunConfig, *, quiet: bool = False, answers: dict[str, str] | N
         tokens = {"prompt": reply.prompt_tokens, "completion": reply.completion_tokens}
         if reply.reasoning_tokens is not None:
             tokens["reasoning"] = reply.reasoning_tokens  # already inside "completion"
-        results.append({
+        row = {
             **row,
             "actual": actual,
             "latency_ms": None if reply.cached else reply.latency_ms,
@@ -213,7 +215,10 @@ def run_eval(cfg: RunConfig, *, quiet: bool = False, answers: dict[str, str] | N
             "checks": checks.run_checks(item, actual),
             "score_result": score_result,
             "error_kind": error_kind,
-        })
+        }
+        if reply.finish_reason is not None:
+            row["finish_reason"] = reply.finish_reason  # missing means not recorded
+        results.append(row)
 
     out = {
         "run_name": run_name,

@@ -187,7 +187,8 @@ class TestSummary(EmptyTestCase):
         markdown, summary = summarize.summarize(folder)
         lines = markdown.splitlines()
         split = next(i for i, line in enumerate(lines) if line.startswith("Split:"))
-        warning = lines[split + 1]
+        self.assertEqual(lines[split + 1], "")  # the warning is its own paragraph
+        warning = lines[split + 2]
         self.assertTrue(warning.startswith(
             "Warning: empty answers in 1 system(s): abl-max256 (max_tokens 256): 3 of"), warning)
         self.assertEqual(warning, 'Warning: empty answers in 1 system(s): abl-max256 (max_tokens 256): '
@@ -278,8 +279,11 @@ class TestGate(GateTestCase):
         code, report = ci_gate.run_gate(self.args("--skip-canaries"))
         self.assertEqual(code, 0)
         self.assertEqual(report["answers"]["empty"], 1)
-        self.assertIn("Warning: 1 of 8 answers came back empty (1 hit the token limit)",
-                      ci_gate.render(report))
+        lines = ci_gate.render(report).splitlines()
+        verdict = next(i for i, line in enumerate(lines) if line.startswith("**PASSED**"))
+        self.assertEqual(lines[verdict + 1], "")  # the warning is its own paragraph
+        self.assertTrue(lines[verdict + 2].startswith(
+            "Warning: 1 of 8 answers came back empty (1 hit the token limit)"), lines[verdict + 2])
         out = io.StringIO()
         with mock.patch.dict(os.environ, {"GROQ_API_KEY": "test"}), contextlib.redirect_stdout(out):
             self.assertEqual(ci_gate.main(self.argv("--skip-canaries")), 0)
@@ -314,13 +318,14 @@ class TestAblationAndDocs(unittest.TestCase):
                      "caps reasoning and the visible answer together", "2,046", "empty and cut-off answers"):
             self.assertIn(text, readme)
         layout = (ROOT / "report" / "layout.py").read_text(encoding="utf-8")
-        self.assertIn("covers the model's reasoning as well as its answer", layout)
+        self.assertIn("(which covers the model's reasoning as well as its answer), no system prompt", layout)
         self.assertIn("fourteen", layout)
         self.assertNotIn("a shorter answer limit", layout)
 
     def check_report_xml(self, doc: str):
         runs = run_texts(doc)
-        for text in ("covers hidden reasoning as well as the answer", "fourteen small, reviewed steps"):
+        for text in ("covers hidden reasoning as well as the answer", "fourteen small, reviewed steps",
+                     "a tight token limit (which covers the model's reasoning as well as its answer), "):
             self.assertTrue(any(text in r for r in runs), text)
         for text in ("a shorter answer limit", "thirteen small"):
             self.assertNotIn(text, doc)

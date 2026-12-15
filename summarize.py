@@ -377,7 +377,7 @@ def render(manifest: dict, stats: dict[str, dict], pair: dict | None, crit: list
                  f"{(commit or 'n/a')[:8]}")
     warning = empty_warning(stats, _ranked_ids(stats))
     if warning:
-        lines.append(warning)
+        lines += ["", warning]
     lines += ["", "## Systems ranked by pass rate", "",
               "| # | System | Model | Pass rate | 95% CI | Spread across runs | p50 / p95 ms | Cost per 1k queries |",
               "| --- | --- | --- | --- | --- | --- | --- | --- |"]

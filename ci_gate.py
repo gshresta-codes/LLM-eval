@@ -129,7 +129,7 @@ def render(report: dict) -> str:
                  f"({report['n_items']} items) · judge {report['judge']}")
     warning = empty_warning(report)
     if warning:
-        lines.append(warning)
+        lines += ["", warning]
     lines.append("")
     if report["failures"]:
         lines.append("Failures:")

@@ -128,7 +128,7 @@ Suggested test names: `test_a1_finish_reason_captured`, `test_a2_row_field_and_l
 - Keep the code simple and the writing plain.
 
 ## Slices
-1. **13 Empty answers and the token limit** (one PR, branch `slice/13-empty-answers`, built on `slice/12-cost-bar`). Files: `llm_client.py`, `eval_runner.py`, `metrics.py`, `summarize.py`, `ci_gate.py`, `systems.py`, `tests/fakes.py`, `tests/test_empty_answers.py`, `README.md`, `report/layout.py`, `LLM_Evaluation_Report.docx`, `docs/wiki/Slice-13-Empty-Answers.md`, `docs/wiki/Home.md`, `docs/wiki/Slice-4-Experiments.md`, `docs/wiki/Slice-9-README.md`, `docs/wiki/Slice-10-Models.md`, `docs/wiki/Slice-12-Cost-Bar.md`. Suggested order inside the session:
+1. **13 Empty answers and the token limit** ✅ (one PR, branch `slice/13-empty-answers`, built on `slice/12-cost-bar`). Files: `llm_client.py`, `eval_runner.py`, `metrics.py`, `summarize.py`, `ci_gate.py`, `systems.py`, `tests/fakes.py`, `tests/test_empty_answers.py`, `README.md`, `report/layout.py`, `LLM_Evaluation_Report.docx`, `docs/wiki/Slice-13-Empty-Answers.md`, `docs/wiki/Home.md`, `docs/wiki/Slice-4-Experiments.md`, `docs/wiki/Slice-9-README.md`, `docs/wiki/Slice-10-Models.md`, `docs/wiki/Slice-12-Cost-Bar.md`. Suggested order inside the session:
    1. Capture and store `finish_reason` (A1 to A3).
    2. Helpers (A4).
    3. Summary (A5 to A8).

@@ -6,9 +6,10 @@
     python summarize.py runs/<experiment> --prices other.json  # sensitivity check only
 
 Produces: a ranked table of systems with 95% CIs and run-to-run spread, a cost table per
-system, a system x slice table, the paired candidate-vs-reference test, a pass-threshold
-sweep, a check of every success criterion in criteria.py and a recommendation (switch,
-keep or undecided). Also writes summary.json next to the manifest for charts and CI.
+system, empty and cut-off answers per system, a system x slice table, the paired
+candidate-vs-reference test, a pass-threshold sweep, a check of every success criterion in
+criteria.py and a recommendation (switch, keep or undecided). Also writes summary.json next
+to the manifest for charts and CI. Warns on stderr when any system has empty answers.
 
 Cost uses the dated list prices in config.PRICES: prompt tokens x input price plus
 completion tokens x output price. Reasoning tokens are already inside completion tokens.
@@ -29,6 +30,7 @@ import config
 import criteria
 from llm_client import model_params
 from metrics import (
+    answer_health,
     bootstrap_ci,
     latency_summary,
     mcnemar,
@@ -91,6 +93,7 @@ def system_stats(runs: list[dict]) -> dict:
         effort = None
     else:
         effort = config_.get("reasoning_effort") or model_params(model).get("reasoning_effort")
+    max_tokens = None if not model or model.startswith("baseline:") else config_.get("max_tokens")
 
     by_slice: dict[str, list[bool]] = defaultdict(list)
     for r in rows:
@@ -133,6 +136,7 @@ def system_stats(runs: list[dict]) -> dict:
             1 for r in priced if (r["tokens"].get("reasoning") or 0) > r["tokens"]["completion"]),
         "per_run_tokens": per_run_tokens,
         "rows_without_tokens": len(rows) - len(priced),
+        "answers": {**answer_health(rows), "max_tokens": max_tokens},
     }
 
 
@@ -319,6 +323,30 @@ def recommend(crit: list[dict], stats: dict[str, dict], prices: dict, split: str
     return {"decision": decision, "reason": reason, "text": text, "to_confirm": to_confirm}
 
 
+def empty_warning(stats: dict[str, dict], ranked_ids: list[str]) -> str | None:
+    """One warning line naming every system with empty answers, or None when there are none."""
+    parts = []
+    for sid in ranked_ids:
+        a = stats[sid]["answers"]
+        if a["empty"] > 0:
+            cap = f" (max_tokens {a['max_tokens']})" if a["max_tokens"] is not None else ""
+            parts.append(f"{sid}{cap}: {a['empty']} of {a['answered']}")
+    if not parts:
+        return None
+    return (f"Warning: empty answers in {len(parts)} system(s): {'; '.join(parts)}. "
+            'See "Empty and cut-off answers".')
+
+
+def _ranked_ids(stats: dict[str, dict]) -> list[str]:
+    return [sid for sid, _ in sorted(stats.items(), key=lambda kv: kv[1]["pass_rate"], reverse=True)]
+
+
+EMPTY_NOTE = ("Empty means the visible answer was blank after any reasoning was removed; model errors are "
+              'not counted. Hit token limit counts answers where Groq returned finish_reason "length"; - '
+              "means it was not recorded. For gpt-oss, max_tokens covers reasoning and the answer together, "
+              "so a long reasoning step can leave the answer empty. An empty answer is scored as a fail.")
+
+
 def _ms(x):
     return "-" if x is None else f"{x:.0f}"
 
@@ -347,6 +375,9 @@ def render(manifest: dict, stats: dict[str, dict], pair: dict | None, crit: list
     lines.append(f"Split: {manifest.get('split')} · runs: {manifest.get('runs')} · scorer: "
                  f"{manifest.get('scorer')} ({judge.get('model')}, {judge.get('mode')}) · commit: "
                  f"{(commit or 'n/a')[:8]}")
+    warning = empty_warning(stats, _ranked_ids(stats))
+    if warning:
+        lines.append(warning)
     lines += ["", "## Systems ranked by pass rate", "",
               "| # | System | Model | Pass rate | 95% CI | Spread across runs | p50 / p95 ms | Cost per 1k queries |",
               "| --- | --- | --- | --- | --- | --- | --- | --- |"]
@@ -393,6 +424,18 @@ def render(manifest: dict, stats: dict[str, dict], pair: dict | None, crit: list
         for sid, s in ranked:
             c = sensitivity["systems"][sid]
             lines.append(f"| {sid} | {s['model']} | {_usd(c['per_1k'])} | {_pct(c['cut_vs_reference'])} |")
+
+    lines += ["", "## Empty and cut-off answers", "",
+              "| System | Max tokens | Effort | Answers | Empty | Hit token limit | Empty by slice |",
+              "| --- | --- | --- | --- | --- | --- | --- |"]
+    for sid, s in ranked:
+        a = s["answers"]
+        by_slice = ", ".join(f"{sl} {n}" for sl, n in sorted(a["empty_by_slice"].items())) or "-"
+        hit = "-" if a["hit_token_limit"] is None else a["hit_token_limit"]
+        cap = "-" if a["max_tokens"] is None else a["max_tokens"]
+        lines.append(f"| {sid} | {cap} | {s['effort'] or '-'} | {a['answered']} | {a['empty']} | "
+                     f"{hit} | {by_slice} |")
+    lines += ["", EMPTY_NOTE]
 
     slices = sorted({sl for s in stats.values() for sl in s["slices"]})
     lines += ["", "## Pass rate by slice", "", "| System | " + " | ".join(slices) + " |",
@@ -452,7 +495,12 @@ def summarize(folder: Path, prices: dict | None = None, source: str | None = Non
         s["cost"] = costs[sid]
     rec = recommend(crit, stats, committed, manifest.get("split"))
     summary = {"name": manifest["name"], "systems": stats, "paired": pair, "criteria": crit,
-               "prices": {**src, "table": committed}, "recommendation": rec}
+               "prices": {**src, "table": committed}, "recommendation": rec,
+               "empty_answers": {
+                   "total": sum(s["answers"]["empty"] for s in stats.values()),
+                   "systems": {sid: s["answers"]["empty"] for sid, s in stats.items()
+                               if s["answers"]["empty"]},
+                   "warning": empty_warning(stats, _ranked_ids(stats))}}
     sensitivity = None
     if prices is not None:
         other = {sid: cost_block(sid, s, ref, prices) for sid, s in stats.items()}
@@ -475,6 +523,8 @@ def main(argv: list[str] | None = None) -> int:
     prices = json.loads(Path(args.prices).read_text()) if args.prices else None
     markdown, summary = summarize(folder, prices, source=args.prices)
     (folder / "summary.json").write_text(json.dumps(summary, indent=2))
+    if summary["empty_answers"]["warning"]:
+        print(summary["empty_answers"]["warning"], file=sys.stderr)
     if args.out:
         Path(args.out).write_text(markdown)
     print(markdown)

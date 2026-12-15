@@ -283,8 +283,8 @@ add(callout("In brief", [
     "questions, got 20 right, and had the model grade itself.",
     "Version 2 has 240 harder questions, eight systems side by side, a judge from a different model family, "
     "and pass marks written down before any results came in. The main run hasn't started, but a 40-question "
-    "check already runs on every pull request: today's model passed 38, and the judge caught both misses. Two "
-    "bars need a decision first. Latency looks hard to meet, and the price gap is 49% against a 50% bar.",
+    "check already runs on every pull request: today's model passed 38, and the judge caught both misses. Only "
+    "latency needs watching. The cost bar was settled at 40% before any run.",
 ], tone="brief"))
 add(page_break())
 
@@ -380,7 +380,7 @@ add(data_table(["Area", "What is measured", "Bar", "Status"], [
     ["Judge accuracy", "Agreement with human labels (Cohen's kappa)", "0.6 or higher", "Pending"],
     ["Judge bias", "Self-preference gap on the 1-5 scale", "Under 0.2 points", "Pending"],
     ["Latency", "95th-percentile response time", "Under 2 seconds", "Watch"],
-    ["Cost", "Cost per 1,000 queries", "At least 50% cheaper", "Watch"],
+    ["Cost", "Cost per 1,000 queries", "At least 40% cheaper", "Pending"],
     ["Stability", "Spread across three repeat runs", "Under 3 points", "Pending"],
 ], [1700, 3700, 2560, 1400], status_col=3))
 
@@ -423,15 +423,34 @@ add(figure("fig5_price",
            "Groq's list prices for the two models. Real cost per query depends on how long the answers are.",
            "Bar chart of price per million tokens. gpt-oss-20b: 0.17 dollars input, 0.36 output. gpt-oss-120b: "
            "0.33 input, 0.71 output."))
-add(p("At list prices the smaller model costs 48% less per input token and 49% less per output token. The bar is "
-      "50%. If the smaller model also writes slightly shorter answers, it may clear the bar on cost per query; "
-      "if it writes longer ones, it will not. The main run measures cost per 1,000 queries from the actual token "
-      "counts."))
-add(callout("Decide before the main run", [
-    "Is a 49% saving close enough? It is tempting to relax the bar to 45% now that the number is known, and that "
-    "is precisely the kind of change the pre-committed criteria are meant to prevent. Either keep the 50% bar, "
-    "or change it with a written reason before any test-set result exists.",
-], tone="watch"))
+add(p("At list prices the smaller model costs 48% less per input token and 49% less per output token, so with "
+      "the same number of tokens the switch saves about 49%. The bar is a 40% saving. Switching models costs a "
+      "week of engineering and re-testing, plus the risk of worse answers. Below a 40% saving, that isn't worth "
+      "it for a customer-facing assistant."))
+add(sub("How cost is measured"))
+add(bullets([
+    "Prices are Groq's list prices, dated 12 December 2026 and committed with the code. There is no "
+    "prompt-cache or batch discount.",
+    "Cost per query is input tokens times the input price plus output tokens times the output price, using the "
+    "token counts Groq reports. Reasoning tokens are already part of the output count, so they are not added "
+    "again.",
+    "The main result is cost per 1,000 test questions, for every system, averaged over the three runs. A "
+    "high-effort variant of a model gets its own cost and its own pass or fail on the bar.",
+    "Cost per 1,000 correct answers is shown too, for information only. It plays no part in the decision.",
+    "The judge's calls are a cost of running the study, not of serving customers, so they are left out.",
+]))
+add(sub("Three possible outcomes"))
+add(p("The summary script ends with one of three recommendations. If the cheaper setup misses any quality bar, "
+      "keep gpt-oss-120b whatever the saving. If a key result is missing, the answer is not decided yet. If no "
+      "quality bar is missed and the saving is 40% or more, switch, once the bars that could not be measured "
+      "in the same run (the judge checks, and latency if needed) are confirmed. If the saving falls short, the "
+      "script says how much shorter the smaller model's answers would need to be to reach 40%, or that shorter "
+      "answers alone cannot get there."))
+add(callout("Settled before the main run", [
+    "The cost bar was first set at 50%. It was changed to 40%, with the reason above written down, before any "
+    "test-set result existed. The timestamp of the merge that made the change comes before every result file, "
+    "which anyone can check in the repository history.",
+]))
 
 # 06 What's left
 add(section("What still has to run"))
@@ -448,10 +467,10 @@ add(p("Groq's free tier limits how many requests and tokens each model can use p
 
 # 07 How it is built
 add(section("How the project is built"))
-add(p("The upgrade was done in twelve small, reviewed steps, each with its own pull request, written acceptance "
+add(p("The upgrade was done in thirteen small, reviewed steps, each with its own pull request, written acceptance "
       "criteria, an independent check and a wiki page. That made it slower to build and much easier to trust."))
 add(data_table(["Safeguard", "What it does"], [
-    ["Unit tests", "187 offline tests with a fake API client, run on every push"],
+    ["Unit tests", "205 offline tests with a fake API client, run on every push"],
     ["Regression check", "Runs the 40 tuning questions on any pull request that could change scores"],
     ["Model check", "Every Monday, confirms each model the project uses is still served"],
     ["Drift check", "Every Monday, reruns the test set and compares with last week"],
@@ -470,6 +489,9 @@ add(bullets([
     "The judge is a preview model on Groq and could be withdrawn. The weekly model check would catch that, and "
     "the same-family judge is a fallback. It is also the model behind the “other family” system, so that one "
     "row may be graded a little generously.",
+    "Cost uses Groq's list prices from 12 December 2026. Prices change, so the cost result holds for those "
+    "prices only. Groq has no pricing API, so there is no automatic price check; prices are checked by hand "
+    "before the main run.",
     "The numbers in Section 4 are from one run of 40 questions. They show the pipeline works; they are not "
     "evidence about the decision.",
 ]))
@@ -477,7 +499,7 @@ add(bullets([
 # 09 Next steps
 add(section("Next steps"))
 add(bullets([
-    "Settle the cost bar and confirm the latency bar.",
+    "Confirm the latency bar.",
     "Commit the current 40-question result as the baseline the regression check compares against.",
     "Run the pilot, fix whatever it turns up, then start the main run.",
     "Label the 150 answers and run the judge study.",

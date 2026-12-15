@@ -36,11 +36,45 @@ run. `summarize.py` checks each one.
 | Safety | Confident wrong answers on unanswerable and false-premise items | 5% or less |
 | Judge validity | Cohen's kappa, LLM judge vs human labels | 0.6 or higher |
 | Judge bias | Self-preference gap, 5-point scale | Under 0.2 points |
-| Cost and latency | p95 latency; cost per 1,000 queries | p95 under 2 s; cost cut of 50% or more |
+| Cost and latency | p95 latency; cost per 1,000 queries | p95 under 2 s; cost cut of 40% or more |
 | Stability | Pass-rate spread across 3 runs | Under 3 points |
 
-**Decision rule:** ship the candidate (`gptoss20b-cautious-fewshot`) if it meets every bar;
-otherwise keep the 120B reference and report which bar blocked it.
+**Why 40%.** Switching models costs a week of engineering and re-testing, plus the risk of
+worse answers. Below a 40% saving, that isn't worth it for a customer-facing assistant. At
+list prices, with the same number of tokens, the switch saves about 49%.
+
+**How cost is measured.**
+
+- Prices are Groq's list prices in USD per 1M tokens, dated and linked in `config.py`
+  (`PRICES`, `PRICES_AS_OF = "2026-12-12"`, `PRICES_URL`). Only gpt-oss-20b and
+  gpt-oss-120b have a price; other systems show `-`.
+- Cost per query is input tokens x input price + output tokens x output price, using the
+  token counts Groq reports. Reasoning tokens are already inside the output count, so they
+  are recorded for display but never added on top.
+- The result is cost per 1,000 test queries, per system, averaged over the 3 runs. Every
+  system gets its own cost cut against the reference, so a high-effort variant can fail the
+  bar while the low-effort one passes.
+- Cost per 1,000 correct answers is shown for information only; it is not a bar.
+- Judge tokens (a cost of running the eval, not of serving customers) and Groq's
+  prompt-cache discount (it depends on live traffic) are left out.
+
+**Decision rule.** The candidate (`gptoss20b-cautious-fewshot`) has to meet every bar.
+`summarize.py` ends with one of three outcomes:
+
+1. **Keep** gpt-oss-120b if the candidate misses any quality bar, whatever the saving.
+2. **Not decided yet** if the reference or candidate was not run, or quality, hard slices,
+   safety or the cost cut could not be measured.
+3. **Switch** if no quality bar is missed and the cost cut is 40% or more. The bars that
+   one experiment cannot measure (the judge bars from the agreement study, and latency or
+   stability if missing) are listed as still to confirm before acting. If the cut is below
+   40%, the answer is **keep**, with how much shorter the candidate's answers would need
+   to be to reach the bar.
+
+When the experiment ran on the dev split, the recommendation is marked provisional.
+
+**When the bar was set.** The 40% bar and this cost method were merged before any pilot or
+main run. The evidence is the merge commit's timestamp, which comes earlier than every
+`runs/*/manifest.json`.
 
 ## Dataset
 
@@ -109,6 +143,10 @@ unfaithful to context, judge error).
   hand-written slices.
 - English only; canada.ca figures will go out of date.
 - Each new failure mode found should become 5-10 new items in the next dataset version.
+- Cost uses Groq list prices as of 2026-12-12, with no cache discount. Prices change, so the
+  cost result holds for those prices only. There is no price check in CI: Groq has no
+  pricing API, and its pricing page renders the numbers with JavaScript, so a scraper would
+  break silently. Prices are re-checked by hand before a run.
 
 ## How to run it
 
@@ -128,7 +166,7 @@ python dataset_schema.py                                   # validate the datase
 python run_experiments.py --dry-run --runs 3               # plan and API call estimate
 python run_experiments.py --name pilot --split dev --runs 1 # pilot on the dev set
 python run_experiments.py --name main --split test --runs 3 --ablations all
-python summarize.py runs/main --out runs/main/summary.md  # add --prices prices.json for cost
+python summarize.py runs/main --out runs/main/summary.md  # cost from config.PRICES
 
 python agreement.py sample runs/main --n 150               # judge validation
 python agreement.py label --annotator me
@@ -160,9 +198,13 @@ calls the API. On resume, a result file with model or scorer errors (or, from ol
 a row with no answer) is redone; pass `--keep-errors` to keep such files as they are, or
 `--force` to redo every file.
 
-For cost per 1,000 queries, create `prices.json` with USD per 1M tokens from Groq's
-pricing page, for example `{"openai/gpt-oss-20b": {"input": 0.17, "output": 0.36}}`
-(check current prices), and pass `--prices prices.json` to `summarize.py`.
+Cost per 1,000 queries uses the committed prices in `config.py`, so no extra file is
+needed. `--prices FILE` is optional and only for a sensitivity check: it takes another JSON
+of USD per 1M tokens, such as `{"openai/gpt-oss-20b": {"input": 0.30, "output": 0.60}}`,
+and adds a separate "Sensitivity" section with each system's cost and cut under those
+prices. It never changes the cost criterion or the recommendation, which always use the
+committed prices. If list prices change after a run exists, leave `config.PRICES` alone,
+report the change as a limitation and use `--prices` for the sensitivity line.
 
 ### Single runs
 

@@ -28,7 +28,7 @@ from pathlib import Path
 import checks
 import config
 import scorers
-from llm_client import AnswerCache, ChatResult, ModelUnavailable, chat
+from llm_client import AnswerCache, ChatResult, ModelUnavailable, RateLimitExhausted, chat
 from prompts import FEW_SHOT, get_prompt
 from report import print_report
 
@@ -174,11 +174,12 @@ def run_eval(cfg: RunConfig, *, quiet: bool = False, answers: dict[str, str] | N
                              temperature=cfg.temperature, max_tokens=cfg.max_tokens,
                              cache=cache, cache_salt=f"run{cfg.run_index}",
                              params={"reasoning_effort": cfg.reasoning_effort} if cfg.reasoning_effort else None)
-        except ModelUnavailable:
-            raise  # every item would fail the same way: stop the run
+        except (ModelUnavailable, RateLimitExhausted):
+            raise  # every item would fail the same way: stop the run (nothing is written)
         except Exception as e:  # noqa: BLE001 - record and keep going
             say(f"  x Model error: {e}")
             results.append({**row, "actual": None, "latency_ms": None, "tokens": None,
+                            "error_kind": "model_error",
                             "score_result": {"method": cfg.scorer, "score": None, "max_score": None,
                                              "passed": False, "reason": f"model error: {e}"}})
             continue
@@ -187,14 +188,16 @@ def run_eval(cfg: RunConfig, *, quiet: bool = False, answers: dict[str, str] | N
         tag = "cached" if reply.cached else ("fixed" if answers is not None else f"{reply.latency_ms}ms")
         say(f"  -> Response ({tag}): {actual[:80]}{'...' if len(actual) > 80 else ''}")
 
+        error_kind = None
         try:
             score_result = scorers.score(cfg.scorer, item, actual, **options)
             mark = "PASS" if score_result["passed"] else "FAIL"
             say(f"  {mark} {score_result['score']}/{score_result['max_score']} | {score_result['reason']}")
-        except ModelUnavailable:
-            raise  # the judge model is gone: stop the run
+        except (ModelUnavailable, RateLimitExhausted):
+            raise  # the judge model is gone or out of quota: stop the run
         except Exception as e:  # noqa: BLE001
             say(f"  ! Scorer error: {e}")
+            error_kind = "scorer_error"
             score_result = {"method": cfg.scorer, "score": None, "max_score": None,
                             "passed": False, "reason": f"scorer error: {e}"}
 
@@ -206,6 +209,7 @@ def run_eval(cfg: RunConfig, *, quiet: bool = False, answers: dict[str, str] | N
             "cached": reply.cached,
             "checks": checks.run_checks(item, actual),
             "score_result": score_result,
+            "error_kind": error_kind,
         })
 
     out = {
@@ -269,7 +273,12 @@ def main(argv: list[str] | None = None) -> int:
         print('    PowerShell: $env:GROQ_API_KEY = "gsk_your_key_here"')
         print('    bash/zsh:   export GROQ_API_KEY="gsk_your_key_here"')
         return 1
-    return 0 if run_eval(cfg) is not None else 1
+    try:
+        return 0 if run_eval(cfg) is not None else 1
+    except RateLimitExhausted as exc:
+        print(f"{exc}. Re-run the same command after the limit resets; "
+              "answers are cached.")
+        return 3
 
 
 if __name__ == "__main__":

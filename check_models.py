@@ -58,7 +58,7 @@ def probe(rows: list[dict]) -> None:
     A model can still be listed yet reject a parameter we send; that would make every judge
     call a "scorer error" instead of failing fast, so the weekly check catches it here.
     """
-    from llm_client import chat
+    from llm_client import RateLimitExhausted, chat
 
     for r in rows:
         if not r["available"]:
@@ -66,6 +66,9 @@ def probe(rows: list[dict]) -> None:
         try:
             chat(r["model"], [{"role": "user", "content": "Say OK."}], max_tokens=16, cache=None,
                  sleep=lambda s: None)
+        except RateLimitExhausted:
+            # Out of quota is not "retired": the model is listed, so keep it available.
+            r["note"] = "not probed: rate limit reached"
         except Exception as exc:  # noqa: BLE001 - report whatever the provider said
             r["available"] = False
             r["error"] = str(exc)[:200]
@@ -78,7 +81,7 @@ def render(rows: list[dict]) -> str:
             "config.py / systems.py / agreement.py; see console.groq.com/docs/deprecations for successors.")
     lines = ["# Model availability", "", head, "", "| Model | Available | Used by |", "| --- | --- | --- |"]
     for r in rows:
-        status = "yes" if r["available"] else ("**NO** (" + r["error"] + ")" if r.get("error") else "**NO**")
+        status = ("yes" + (f" ({r['note']})" if r.get("note") else "")) if r["available"] else ("**NO** (" + r["error"] + ")" if r.get("error") else "**NO**")
         lines.append(f"| `{r['model']}` | {status} | {', '.join(r['used_by'])} |")
     return "\n".join(lines) + "\n"
 

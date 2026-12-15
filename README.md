@@ -149,6 +149,17 @@ is about 8,400 calls (3,600 answers and 4,800 judge calls), or about 12,600 with
 `--ablations all`; `--dry-run` prints the exact count. Groq's free tier allows 14,400
 requests a day, so plan on two days.
 
+**When the rate limit runs out.** A 429 that asks for a wait of more than 2 minutes, or
+five 429s in a row, stops the run cleanly instead of recording fake model errors.
+`run_experiments.py` then writes `manifest.json` with `"complete": false` and a
+`stopped_at` entry, prints `Rate limit reached: ...`, and exits with code **3**
+(`eval_runner.py` and `agreement.py judge` also exit 3; the CI gate exits 1 and says it is
+not a regression). Re-run the same command after the limit resets: finished files are
+kept, answers and verdicts already obtained come from the cache, and only the missing work
+calls the API. On resume, a result file with model or scorer errors (or, from older runs,
+a row with no answer) is redone; pass `--keep-errors` to keep such files as they are, or
+`--force` to redo every file.
+
 For cost per 1,000 queries, create `prices.json` with USD per 1M tokens from Groq's
 pricing page, for example `{"openai/gpt-oss-20b": {"input": 0.17, "output": 0.36}}`
 (check current prices), and pass `--prices prices.json` to `summarize.py`.

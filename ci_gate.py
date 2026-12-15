@@ -29,7 +29,7 @@ import config
 import eval_runner
 import scorers
 import systems
-from llm_client import AnswerCache, ModelUnavailable
+from llm_client import AnswerCache, ModelUnavailable, RateLimitExhausted
 
 # Floor baselines must stay near zero. The floor may pass genuinely unanswerable items,
 # so its ceiling is the share of those items plus a margin.
@@ -205,6 +205,14 @@ def build_parser() -> argparse.ArgumentParser:
     return p
 
 
+def _emit(markdown: str, summary: str | None) -> None:
+    """Print the markdown and append it to the GitHub step summary, if one is set."""
+    print(markdown)
+    if summary:
+        with open(summary, "a", encoding="utf-8") as fh:
+            fh.write(markdown)
+
+
 def main(argv: list[str] | None = None) -> int:
     args = build_parser().parse_args(argv)
     args.baseline = args.baseline or f"baselines/{args.split}.json"
@@ -219,16 +227,18 @@ def main(argv: list[str] | None = None) -> int:
                     "`agreement.py` if they name it); `python check_models.py` lists every configured model "
                     "and whether Groq still serves it.\n")
         print(f"::error::{exc}")
-        print(markdown)
-        if args.summary:
-            with open(args.summary, "a", encoding="utf-8") as fh:
-                fh.write(markdown)
+        _emit(markdown, args.summary)
+        return 1
+    except RateLimitExhausted as exc:
+        # Not a regression: no gate.json, and the baseline is left alone.
+        markdown = (f"# Eval regression gate\n\n**FAILED**: Groq rate limit reached ({exc}).\n\n"
+                    "The gate could not finish its calls: re-run the job after the limit resets; "
+                    "this is not a regression. Answers and verdicts obtained so far are cached.\n")
+        print(f"::error::{exc}")
+        _emit(markdown, args.summary)
         return 1
     markdown = render(report)
-    print(markdown)
-    if args.summary:
-        with open(args.summary, "a", encoding="utf-8") as fh:
-            fh.write(markdown)
+    _emit(markdown, args.summary)
     (Path(args.out_dir) / "gate.json").write_text(json.dumps(report, indent=2))
     return code
 

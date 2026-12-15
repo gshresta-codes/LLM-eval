@@ -6,9 +6,10 @@ name: Wiki sync
 on:
   push:
     branches: [main]
-  # pull_request_target runs this file from main and never checks out PR code, so it is
-  # safe for fork PRs and works for PRs stacked on other branches.
-  pull_request_target:
+  # pull_request, not pull_request_target: GitHub blocks pull_request_target on public repos by
+  # default. The job checks out main (never PR code) and only runs for PRs from this repository,
+  # since fork PRs get a read-only token and could not push to the wiki anyway.
+  pull_request:
     types: [opened, reopened, synchronize, edited, closed]
   issue_comment:
     types: [created, edited]
@@ -24,8 +25,11 @@ concurrency:
 
 jobs:
   sync:
-    # Comments on issues (not PRs) don't change the wiki.
-    if: github.event_name != 'issue_comment' || github.event.issue.pull_request
+    # Comments on issues (not PRs) don't change the wiki. Fork PRs are skipped: their token is read-only.
+    if: >-
+      (github.event_name != 'issue_comment' || github.event.issue.pull_request) &&
+      (github.event_name != 'pull_request' ||
+       github.event.pull_request.head.repo.full_name == github.repository)
     runs-on: ubuntu-latest
     timeout-minutes: 10
     env:

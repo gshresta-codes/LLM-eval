@@ -21,17 +21,34 @@ import json
 import re
 import subprocess
 import sys
+import time
 from pathlib import Path
 
 SLICE_PAGE = re.compile(r"^Slice-(\d+)-[\w-]+\.md$")
-VERDICT = re.compile(r"\*\*Verdict:\*\*\s*([^.]+)\.")
+# Matches both "**Verdict:** PASS. ..." and "**Verdict: PASS** (...)".
+VERDICT = re.compile(r"\*\*Verdict:\s*(?:\*\*\s*)?([^.(\n*]+)")
+
+
+def parse_verdict(check: str | None) -> str:
+    """Short verdict from a verification comment; never fails on an unexpected format."""
+    if not check:
+        return "Not verified yet"
+    m = VERDICT.search(check)
+    return m.group(1).strip().rstrip(",;:") if m and m.group(1).strip() else "See report"
 
 
 def gh_api(path: str, paginate: bool = False):
     cmd = ["gh", "api", path]
     if paginate:
         cmd.append("--paginate")
-    out = subprocess.run(cmd, capture_output=True, text=True, check=True).stdout
+    for attempt in range(3):  # the API sometimes fails once under load; don't fail the whole sync
+        try:
+            out = subprocess.run(cmd, capture_output=True, text=True, check=True).stdout
+            break
+        except subprocess.CalledProcessError as e:
+            if attempt == 2 or "404" in (e.stderr or ""):
+                raise
+            time.sleep(3 * (attempt + 1))
     if paginate:
         # --paginate concatenates JSON arrays as `[...][...]`.
         out = "[" + out.strip()[1:-1].replace("][", ",") + "]" if out.strip() else "[]"
@@ -64,10 +81,18 @@ def slice_page(repo: str, pr: dict) -> tuple[str, str] | None:
     return None
 
 
-def verification(repo: str, pr: dict) -> str | None:
+def verification(repo: str, pr: dict) -> list[str]:
+    """All verification comments on the PR, oldest first."""
     comments = gh_api(f"repos/{repo}/issues/{pr['number']}/comments?per_page=100", paginate=True)
-    found = [c["body"] for c in comments if c["body"].lstrip().startswith("## Verification")]
-    return found[-1] if found else None
+    return [c["body"] for c in comments if c["body"].lstrip().startswith("## Verification")]
+
+
+def latest_verdict(checks: list[str]) -> str:
+    """Verdict from the newest comment that states one (a follow-up update may not)."""
+    for check in reversed(checks):
+        if VERDICT.search(check):
+            return parse_verdict(check)
+    return parse_verdict(checks[-1] if checks else None)
 
 
 def status(pr: dict) -> str:
@@ -89,8 +114,9 @@ def build(repo: str) -> dict[str, str]:
         if not found:
             continue
         name, doc = found
-        check = verification(repo, pr)
-        verdict = VERDICT.search(check).group(1).strip() if check else "Not verified yet"
+        checks = verification(repo, pr)
+        check = checks[-1] if checks else None
+        verdict = latest_verdict(checks)
         title = doc.splitlines()[0].lstrip("# ").strip()
         header = (f"> **Status:** {status(pr)} · **PR:** [#{pr['number']}]({pr['html_url']}) "
                   f"· **Verification:** {verdict}\n")

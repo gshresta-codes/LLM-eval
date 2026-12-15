@@ -361,8 +361,8 @@ add(data_table(["System", "Model", "Why it is here"], [
     ["“I don't know”", "none", "Baseline that should only pass unanswerable items"],
     ["Shuffled", "none", "Baseline that should fail almost everything"],
 ], [2600, 2200, 4560]))
-add(p("On top of these, four variations of the reference are run: a higher temperature, a tight token limit, "
-      "which covers the model's reasoning as well as its answer, no system prompt, and a judge from the same "
+add(p("On top of these, four variations of the reference are run: a higher temperature, a tight token limit "
+      "(which covers the model's reasoning as well as its answer), no system prompt, and a judge from the same "
       "family, to see how much each choice moves the result."))
 add(sub("How answers are graded"))
 add(p("The judge is Qwen 3.8 27B, chosen because it comes from a different family than the two models being "

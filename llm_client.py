@@ -19,6 +19,7 @@ _client = None
 DEFAULT_CACHE_DIR = Path(".cache/answers")
 MAX_ATTEMPTS = 5
 BASE_DELAY_S = 2.0
+MAX_WAIT_S = 120  # a 429 asking for a longer wait stops the run instead of sleeping
 
 
 def get_client():
@@ -43,6 +44,16 @@ class ModelUnavailable(RuntimeError):
     def __init__(self, model: str, detail: str = ""):
         super().__init__(f"Model '{model}' is not available on Groq: {detail}".rstrip(": "))
         self.model = model
+
+
+class RateLimitExhausted(RuntimeError):
+    """Groq's rate limit is used up: retrying now will not help, so the run should stop."""
+
+    def __init__(self, model: str, retry_after: float | None = None):
+        wait = f"retry after {retry_after:g}s" if retry_after is not None else "wait unknown"
+        super().__init__(f"Rate limit reached for model '{model}' ({wait})")
+        self.model = model
+        self.retry_after = retry_after
 
 
 def _is_model_unavailable(exc: Exception) -> bool:
@@ -82,6 +93,13 @@ def _is_retryable(exc: Exception) -> bool:
         return True
     name = type(exc).__name__
     return name in {"RateLimitError", "APIConnectionError", "APITimeoutError", "InternalServerError"}
+
+
+def _is_rate_limit(exc: Exception) -> bool:
+    status = getattr(exc, "status_code", None)
+    if status is None:
+        status = getattr(getattr(exc, "response", None), "status_code", None)
+    return status == 429 or type(exc).__name__ == "RateLimitError"
 
 
 def _retry_after(exc: Exception) -> float | None:
@@ -164,6 +182,12 @@ def chat(
         except Exception as exc:  # noqa: BLE001 - SDK raises many types; filtered below
             if _is_model_unavailable(exc):
                 raise ModelUnavailable(model, str(exc)) from exc
+            if _is_rate_limit(exc):
+                wait = _retry_after(exc)
+                if attempt == MAX_ATTEMPTS or (wait is not None and wait > MAX_WAIT_S):
+                    raise RateLimitExhausted(model, wait) from exc
+                sleep(wait or BASE_DELAY_S * 2 ** (attempt - 1))
+                continue
             if attempt == MAX_ATTEMPTS or not _is_retryable(exc):
                 raise
             delay = _retry_after(exc) or BASE_DELAY_S * 2 ** (attempt - 1)

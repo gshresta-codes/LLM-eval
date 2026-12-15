@@ -26,7 +26,7 @@ from pathlib import Path
 
 import config
 import scorers
-from llm_client import AnswerCache
+from llm_client import AnswerCache, RateLimitExhausted
 from metrics import (
     cohen_kappa,
     confusion_matrix,
@@ -232,7 +232,14 @@ def cmd_judge(args) -> int:
     if unknown:
         raise SystemExit(f"Unknown setups {unknown}. Choose from: {sorted(SETUPS)}")
     existing = _read(out / "judge_verdicts.json", {})
-    existing.update(judge_sample(sample, items, names, cache=AnswerCache()))
+    try:
+        verdicts = judge_sample(sample, items, names, cache=AnswerCache())
+    except RateLimitExhausted as exc:
+        # Nothing is written: judge_verdicts.json stays as it was, with no partial setup.
+        print(f"{exc}. Re-run the same command after the limit resets; "
+              "verdicts obtained so far are cached, so the re-run is cheap.")
+        return 3
+    existing.update(verdicts)
     _write(out / "judge_verdicts.json", existing)
     return 0
 
@@ -387,12 +394,18 @@ def cmd_bias(args) -> int:
         setup_name = CORE_SETUPS[0]
     setup = SETUPS[setup_name]
     cache = AnswerCache()
-    result = {
-        "setup": setup_name,
-        "self_preference": self_preference(sample, meta, items, cache),
-        "length_bias": length_bias(sample, items, setup, cache),
-        "reference_copy": reference_copy(items, setup, cache),
-    }
+    try:
+        result = {
+            "setup": setup_name,
+            "self_preference": self_preference(sample, meta, items, cache),
+            "length_bias": length_bias(sample, items, setup, cache),
+            "reference_copy": reference_copy(items, setup, cache),
+        }
+    except RateLimitExhausted as exc:
+        # Nothing is written: bias.json is only saved once every check has finished.
+        print(f"{exc}. Re-run the same command after the limit resets; "
+              "judge calls made so far are cached, so the re-run is cheap.")
+        return 3
     _write(out / "bias.json", result)
     print(json.dumps(result, indent=2))
     return 0

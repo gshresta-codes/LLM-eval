@@ -105,7 +105,7 @@ def build(repo: str) -> dict[str, str]:
     lines = [
         "# LLM-eval",
         "",
-        "Can a cheaper model, or a stricter prompt, replace Llama 3.3 70B for a Q&A assistant? "
+        "Can a cheaper model, or a stricter prompt, replace gpt-oss-120b for a Q&A assistant? "
         "And can an LLM judge replace manual review? The project is being rebuilt to answer those "
         "questions one slice per pull request. Each slice page has what changed, its acceptance "
         "criteria and the independent verification report.",

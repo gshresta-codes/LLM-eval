@@ -507,7 +507,7 @@ def bars_paragraph():
         notes.append(f"the safety rate rests on {SAFETY_N} questions, so one confidently wrong answer moves it "
                      f"by {100 // SAFETY_N} points")
     if notes:
-        text += (" Treat the small ones with care: " + "; ".join(notes) + ". On the 200 test questions the "
+        text += (" The group and safety numbers rest on few questions: " + "; ".join(notes) + ". On the 200 test questions the "
                  f"same bars rest on {TEST_GROUP_SIZE} and {TEST_SAFETY_N}.")
     return text
 
@@ -541,8 +541,8 @@ add(callout("In brief", [
     "about as well as the one in use today? Version 1 of this project could not say. It asked one model 20 easy "
     "questions, got 20 right, and had the model grade itself.",
     f"The first pilot ran on {DATE}. It points to keeping gpt-oss-120b, for now. The cheaper candidate passed "
-    f"{PASSED[CAND]} of {N_Q} questions against {PASSED[REF]} for today's model, {MISS_KINDS}, "
-    f"and cut cost by {CUT * 100:.1f}%, short of the {CUT_BAR} bar. These were the "
+    f"{PASSED[CAND]} of {N_Q} questions against {PASSED[REF]} for today's model, {MISS_KINDS}. "
+    f"It cut cost by {CUT * 100:.1f}%, short of the {CUT_BAR} bar. These were the "
     f"{N_Q} tuning questions, run once. They are not the test, and the gap between the two models is not "
     "statistically significant.",
     "Next comes the test itself: both models on the 200 test questions, then the check of the judge against "

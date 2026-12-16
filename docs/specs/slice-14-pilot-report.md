@@ -269,7 +269,7 @@ Manual checks (verify-worker, not unit tests):
 - Keep it simple: no new dependencies, no new modules outside `tests/`, no fields in Word.
 
 ## Slices
-1. **14 Pilot results and report review** (one PR, built on `slice/13-empty-answers`; merges after PR #19).
+1. **14 Pilot results and report review** (one PR, built on `slice/13-empty-answers`; merges after PR #19). ✅
 
    Files:
    - `runs/pilot/*` (5 files plus `README.md`)

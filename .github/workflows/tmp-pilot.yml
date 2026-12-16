@@ -1,0 +1,71 @@
+# Temporary: dev-set pilot (reference vs candidate) on the free tier. Branch is deleted afterwards.
+name: tmp pilot
+on:
+  push:
+    branches: [tmp/pilot]
+permissions:
+  contents: read
+jobs:
+  pilot:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    env:
+      GROQ_API_KEY: ${{ secrets.GROQ_API_KEY }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+      - run: pip install -r requirements.txt
+      - name: Check remaining daily requests (1 request per model)
+        shell: python
+        run: |
+          import json, os, sys, urllib.request, urllib.error
+          need = {"openai/gpt-oss-120b": 41, "openai/gpt-oss-20b": 41, "qwen/qwen3.8-27b": 81}
+          ok = True
+          for model, n in need.items():
+              body = {"model": model, "max_tokens": 1, "messages": [{"role": "user", "content": "Hi"}]}
+              req = urllib.request.Request("https://api.groq.com/openai/v1/chat/completions",
+                  data=json.dumps(body).encode(),
+                  headers={"Authorization": "Bearer " + os.environ["GROQ_API_KEY"],
+                           "Content-Type": "application/json", "User-Agent": "llm-eval-ci"})
+              try:
+                  h = urllib.request.urlopen(req, timeout=60).headers
+              except urllib.error.HTTPError as e:
+                  h = e.headers
+              left = int(h.get("x-ratelimit-remaining-requests") or 0)
+              print(f"{model}: {left} of {h.get('x-ratelimit-limit-requests')} requests left "
+                    f"(next reset {h.get('x-ratelimit-reset-requests')}); pilot needs {n}")
+              ok &= left >= n
+          sys.exit(0 if ok else 1)
+      - name: Restore answer cache
+        uses: actions/cache/restore@v4
+        with:
+          path: .cache/answers
+          key: pilot-answers-${{ github.run_id }}
+          restore-keys: pilot-answers-
+      - name: Pilot (dev split, reference vs candidate, 1 run)
+        id: run
+        run: |
+          set +e
+          python run_experiments.py --name pilot --split dev --runs 1 \
+            --systems gptoss120b-default gptoss20b-cautious-fewshot
+          echo "code=$?" >> "$GITHUB_OUTPUT"
+      - name: Save answer cache
+        if: always()
+        uses: actions/cache/save@v4
+        with:
+          path: .cache/answers
+          key: pilot-answers-${{ github.run_id }}
+      - name: Summarize
+        if: always()
+        run: |
+          python summarize.py runs/pilot --out runs/pilot/summary.md || true
+          cat runs/pilot/summary.md >> "$GITHUB_STEP_SUMMARY" || true
+          echo "runner exit code: ${{ steps.run.outputs.code }}"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: pilot
+          path: runs/pilot/

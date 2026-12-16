@@ -1,7 +1,8 @@
 # Can a cheaper model replace gpt-oss-120b? An LLM evaluation on Groq
 
-**Result: pending the first full run.** This line will state the decision, with numbers and
-95% confidence intervals, once the test set has been run (see [Status](#status)).
+**Result so far (provisional):** a pilot on the 40 tuning questions (16 December 2026) points to
+keeping gpt-oss-120b, for now. The decision itself waits for the main run on the 200 test
+questions, which has not started (see [Pilot](#pilot-provisional-16-december-2026) and [Status](#status)).
 
 ## The question
 
@@ -129,9 +130,36 @@ self-preference; read it alongside the same-family judge ablation.
 
 ## Results
 
-Pending. `summarize.py` produces the ranked table with 95% CIs, the system-by-slice
-table, the paired McNemar test for 20B vs 120B, latency and cost, empty and cut-off answers
-per system, and the criteria check.
+The main run is pending. `summarize.py` produces the ranked table with 95% CIs, the
+system-by-slice table, the paired McNemar test for 20B vs 120B, latency and cost, empty and
+cut-off answers per system, and the criteria check.
+
+### Pilot (provisional, 16 December 2026)
+
+The reference and the candidate on the 40 tuning (dev) questions, 1 run, judged by Qwen 3.8 27B.
+
+| System | Pass rate | 95% CI | p50 / p95 ms | Cost per 1k queries | Cut vs reference | Misses |
+| --- | --- | --- | --- | --- | --- | --- |
+| gptoss120b-default (reference) | 97.5% (39/40) | 87.1% to 99.6% | 6427 / 6902 | $0.1274 | - | rag-003 |
+| gptoss20b-cautious-fewshot (candidate) | 90.0% (36/40) | 76.9% to 96.0% | 252 / 611 | $0.0816 | 35.9% | hf-010, hf-022, fp-015, if-010 |
+
+Paired test: McNemar p = 0.375; the difference is -7.5 points, CI [-17.5%, +2.5%]. That is
+not statistically significant: the interval includes zero.
+
+What it means: on these questions the candidate missed the quality, hard-slice and safety
+bars and cut cost by 35.9%, short of the 40% bar, so `summarize.py` says keep gpt-oss-120b,
+and marks that provisional. Its extra input tokens (the cautious prompt and two worked
+examples, sent with every question) are the main reason the cut falls short of the roughly
+49% that equal token counts would give.
+
+What it does not mean: these are the questions used to tune the prompts and the judge, run
+once, five per group. It is not the test. The reference's latency in this run is not
+representative either: after its first 9 calls, each call took over 6 s, which looks like
+throttling under the account limits. The answer comes from the next step: the reference
+and the candidate on the 200 test questions, 1 run.
+
+Source: [`runs/pilot/summary.md`](runs/pilot/summary.md) and
+[`runs/pilot/README.md`](runs/pilot/README.md) (what ran, where, and the measured limits).
 
 ## Judge validation
 
@@ -181,9 +209,14 @@ unfaithful to context, judge error).
 ```bash
 python dataset_schema.py                                   # validate the dataset
 python run_experiments.py --dry-run --runs 3               # plan and API call estimate
-python run_experiments.py --name pilot --split dev --runs 1 # pilot on the dev set
-python run_experiments.py --name main --split test --runs 3 --ablations all
+python run_experiments.py --name pilot --split dev --runs 1 # pilot on the dev set (done)
+
+# Next, the plan: reference and candidate on the 200 test questions, 1 run
+python run_experiments.py --name main --split test --runs 1 --systems gptoss120b-default gptoss20b-cautious-fewshot
 python summarize.py runs/main --out runs/main/summary.md  # cost from config.PRICES
+
+# later, in smaller pieces: 3 runs of every system plus all ablations
+python run_experiments.py --name full --split test --runs 3 --ablations all
 
 python agreement.py sample runs/main --n 150               # judge validation
 python agreement.py label --annotator me
@@ -199,10 +232,26 @@ python errors.py report
 
 Experiment runs resume where they stopped: finished result files in the same experiment
 folder are skipped, so give the pilot and the main run different `--name`s. Answers are
-cached in `.cache/answers/`, and rate-limited calls are retried. The 3-run test experiment
-is about 8,400 calls (3,600 answers and 4,800 judge calls), or about 12,600 with
-`--ablations all`; `--dry-run` prints the exact count. Groq's free tier allows 14,400
-requests a day, so plan on two days.
+cached in `.cache/answers/`, and rate-limited calls are retried. `--dry-run` prints the
+exact call count.
+
+**How long a run takes.** The study tests the models as Groq serves them on its free tier,
+the setting a small team would start from, and the design is sized to fit it: 200 test
+questions, cached answers, and a runner that stops cleanly at the daily limit and resumes
+the next day. On 2026-12-15, Groq's response headers showed 100 requests per model per day
+(a rolling 24-hour window) and 8,000 tokens per minute; see
+[`runs/pilot/README.md`](runs/pilot/README.md). The judge sets the pace, because it makes one
+call per answer on a single model:
+
+- Pilot: 80 judge calls, so 1 day.
+- Main run as planned above (2 systems, 200 test questions, 1 run): 400 answer calls (200 per
+  model, 2 days each, in parallel) and 400 judge calls, so about 4 days. Judging the
+  baselines on a sample adds judge days on top.
+- The original design (3 runs of all 8 systems) is about 8,400 calls, including 4,800 judge
+  calls: about 48 days of judge quota alone, and more with `--ablations all`. That is why
+  stability and the ablations come later, in smaller pieces.
+
+The 8,000 tokens per minute slow calls down but are not what limits a day.
 
 **When the rate limit runs out.** A 429 that asks for a wait of more than 2 minutes, or
 five 429s in a row, stops the run cleanly instead of recording fake model errors.
@@ -270,9 +319,11 @@ The gate needs the `GROQ_API_KEY` repository secret and a committed baseline:
 | `ci_gate.py`, `check_models.py`, `.github/workflows/` | CI regression gate, canaries, drift and model-availability checks |
 | `dataset.json`, `canaries.json`, `dataset_schema.py` | Data, judge canaries, validator |
 | `prompts.py`, `config.py`, `llm_client.py` | Prompts, defaults, Groq client with retry and cache |
+| `runs/pilot/` | The dev-set pilot of 16 December 2026: result files, summary and a README on how it ran |
+| `report/` | Builds `LLM_Evaluation_Report.docx` (figures from `runs/pilot` and the CI gate result) |
 
 ## Status
 
 | Done | To do (needs a Groq key and human time) |
 | --- | --- |
-| Harness, dataset, experiment runner, agreement and error-analysis tools, CI | Pilot on dev, full test run, 150 blind labels, error tagging, fill in this README |
+| Harness, dataset, experiment runner, agreement and error-analysis tools, CI, pilot on dev (16 Dec 2026, provisional) | Main run on the 200 test questions, baselines on a sample, 150 blind labels, error tagging, fill in this README |

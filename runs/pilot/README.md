@@ -12,12 +12,14 @@ python run_experiments.py --name pilot --split dev --runs 1
 Two systems: the reference `gptoss120b-default` (gpt-oss-120b, original prompt) and the
 candidate `gptoss20b-cautious-fewshot` (gpt-oss-20b, cautious prompt and two worked
 examples). 40 questions each, so 80 answer calls and 80 judge calls (Qwen 3.8 27B):
-160 calls in all. The run started at 00:54 UTC on 16 December 2026.
+160 calls in all. The run started at 00:46 UTC on 16 December 2026 and finished at 00:54 UTC.
+The reference's result file was written at 00:50:10 UTC; `manifest.json` (`created_at`
+00:54:04) was written when the run finished.
 
 ## Where it ran
 
 - Actions run: https://github.com/gshresta-codes/LLM-eval/actions/runs/49686540098
-  (created 2026-12-16 00:54 UTC, finished with success).
+  (created 2026-12-16 00:46:21 UTC, finished with success at about 00:54 UTC).
 - Tag: `pilot-2026-12-16`, an annotated tag on GitHub.
 - Commit: `ace02e69d45b7692cff4a023b0fe51375d5c717b`. That is slice 13's tip `b8dd0b1`
   plus a temporary workflow file, and nothing else. The tag keeps the commit reachable
@@ -46,10 +48,11 @@ GitHub Actions:
 | 2026-12-15, about 01:08 | openai/gpt-oss-120b | HTTP 429, `x-ratelimit-limit-requests` 100, remaining 0, message "requests per day (RPD): Limit 100", `retry-after` 864 s |
 | 2026-12-15 | openai/gpt-oss-20b | `x-ratelimit-limit-requests` 100, `x-ratelimit-limit-tokens` 8000 |
 | 2026-12-15 | qwen/qwen3.8-27b | `x-ratelimit-limit-requests` 100, `x-ratelimit-limit-tokens` 8000 |
-| 2026-12-16, 00:54, just before the pilot | all three | remaining requests: gpt-oss-120b 75 of 100, gpt-oss-20b 99 of 100, qwen3.8-27b 92 of 100 |
+| 2026-12-16, read by the run's first step, just after it started at 00:46 and before any pilot call | all three | remaining requests: gpt-oss-120b 75 of 100, gpt-oss-20b 99 of 100, qwen3.8-27b 92 of 100 |
 
-So each model gets 100 requests per day and 8,000 tokens per minute. The day is a rolling
-24-hour window: a `retry-after` of 864 s means one request frees up every 14 min 24 s.
+So each model gets 100 requests per day and 8,000 tokens per minute. The day appears to be a
+rolling 24-hour window (a retry-after of 864 s is 24 h / 100): one request seems to free up
+every 14 min 24 s. The headers do not say this directly.
 
 What this means for the pilot: it needed 40 calls on each answering model and 80 on the
 judge, so it fit in one day only because the judge had 92 requests left. The judge makes

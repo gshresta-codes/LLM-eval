@@ -239,7 +239,8 @@ exact call count.
 the setting a small team would start from, and the design is sized to fit it: 200 test
 questions, cached answers, and a runner that stops cleanly at the daily limit and resumes
 the next day. On 2026-12-15, Groq's response headers showed 100 requests per model per day
-(a rolling 24-hour window) and 8,000 tokens per minute; see
+and 8,000 tokens per minute. The day appears to be a rolling 24-hour window (a retry-after of
+864 s is 24 h / 100); see
 [`runs/pilot/README.md`](runs/pilot/README.md). The judge sets the pace, because it makes one
 call per answer on a single model:
 

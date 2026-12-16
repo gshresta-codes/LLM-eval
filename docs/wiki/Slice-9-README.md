@@ -10,7 +10,7 @@ The README now opens with the decision the eval answers, not with setup steps. I
 - **Dataset, systems and ablations**, summarised with links to `DATASET.md`.
 - **Results, judge validation and error analysis sections**, each stating which tool fills it in.
 - **Limitations**, then step-by-step run commands, the CI table and the project layout. Setup moves to the bottom.
-- The run commands give the dev pilot and the main test run different experiment names, because finished result files in an experiment folder are reused. They state the API call counts `--dry-run` reports (about 8,400, or 12,600 with ablations), and show how to create the optional `prices.json`.  *Superseded by Slice 12: the cost bar is now 40% and prices live in config.py.*
+- The run commands give the dev pilot and the main test run different experiment names, because finished result files in an experiment folder are reused. They state the API call counts `--dry-run` reports (about 8,400, or 12,600 with ablations), and show how to create the optional `prices.json`.  *Superseded by Slice 12: prices now live in config.py; no prices.json is needed.*
 - Emoji headers removed.
 
 ## Acceptance criteria

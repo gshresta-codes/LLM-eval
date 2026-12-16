@@ -41,5 +41,5 @@ Suite on this branch: 161 tests, OK.
 ## Open points
 
 - **Qwen 3.8 27B is a Groq preview model**, which Groq says is for evaluation, not production. The weekly check catches its removal; the judge can fall back to `--judge-model openai/gpt-oss-120b`.
-- **Groq's docs don't say whether reasoning tokens count against the token limit.** If answers come back empty or cut off on the first real run, raise `MAX_TOKENS` in `config.py`.
+- **Groq's docs don't say whether reasoning tokens count against the token limit.** If answers come back empty or cut off on the first real run, raise `MAX_TOKENS` in `config.py`.  *Answered in Slice 13: they do; max_tokens covers reasoning and the answer together.*
 - **The cost bar in `criteria.py` is "50% or more", and the gpt-oss list prices give about 49%.** Decide before the first test run whether to keep the bar; changing it after seeing results is what the criteria section warns against.  *Superseded by Slice 12: the cost bar is now 40% and prices live in config.py.*

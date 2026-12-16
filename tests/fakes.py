@@ -13,11 +13,15 @@ class FakeGroq:
     `usage` (optional) is a dict, or a callable `(kwargs) -> dict`, with `prompt_tokens`,
     `completion_tokens` and an optional `reasoning_tokens`, which is placed under
     `completion_tokens_details` as Groq does. The default is 10 / 5 / 15 with no details.
+
+    `finish_reason` (optional) is a string, or a callable `(kwargs) -> str | None`, set on the
+    choice. With the default None the choice has no `finish_reason` attribute at all.
     """
 
-    def __init__(self, replies, usage=None):
+    def __init__(self, replies, usage=None, finish_reason=None):
         self._replies = replies
         self._usage = usage
+        self._finish_reason = finish_reason
         self.calls = []
         self.chat = SimpleNamespace(completions=SimpleNamespace(create=self._create))
 
@@ -39,4 +43,9 @@ class FakeGroq:
             if "reasoning_tokens" in u:
                 usage.completion_tokens_details = SimpleNamespace(reasoning_tokens=u["reasoning_tokens"])
         message = SimpleNamespace(content=text)
-        return SimpleNamespace(choices=[SimpleNamespace(message=message)], usage=usage)
+        choice = SimpleNamespace(message=message)
+        if self._finish_reason is not None:
+            reason = self._finish_reason(kwargs) if callable(self._finish_reason) else self._finish_reason
+            if reason is not None:
+                choice.finish_reason = reason
+        return SimpleNamespace(choices=[choice], usage=usage)

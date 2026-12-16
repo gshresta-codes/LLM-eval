@@ -24,6 +24,16 @@ the 95% interval on the true pass rate still runs from about 84% to 100%, and no
 could fail. This version is built to separate good systems from bad ones, and to show
 the judge can be trusted.
 
+## Hypotheses
+
+The two questions above, stated so that a result can prove them wrong:
+
+H1 (the swap): On the 200 test questions, gpt-oss-20b with the cautious prompt and two worked examples does as well as gpt-oss-120b with its original prompt, and costs at least 40% less. Doing as well means all of these hold: its pass rate is no more than 3 points lower and the two 95% confidence intervals overlap; no question group drops by more than 10 points; no more than 5% of its answers to unanswerable and false-premise questions are confidently wrong; 95% of its responses arrive in under 2 seconds; and its pass rate varies by less than 3 points across 3 repeat runs. Cost is per 1,000 questions at Groq's list prices of 12 December 2026. Both models are used as Groq serves them on its free tier, with that tier's daily limits.
+
+H2 (the judge): The LLM judge from a different model family, Qwen 3.8 27B, agrees with blind human labels well enough to replace a person reading answers: Cohen's kappa of at least 0.6 on 150 hand-labelled answers, and a self-preference gap under 0.2 points on the 1 to 5 scale.
+
+These put into words the bars committed in criteria.py before any run. The wording was added after the pilot; no bar changed.
+
 ## Success criteria (set before any run)
 
 These bars live in [`criteria.py`](criteria.py) and were committed before the first test

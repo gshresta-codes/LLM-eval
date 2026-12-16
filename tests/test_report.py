@@ -13,7 +13,9 @@ ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT / "report"))
 import build_report  # noqa: E402
 
-FIGURES = ["fig1_pipeline", "fig2_uncertainty", "fig3_units", "fig4_latency", "fig5_price"]
+FIGURES = ["fig1_pipeline", "fig2_uncertainty", "fig3_units", "fig4_latency", "fig5_price",
+           "fig6_pilot_passrate", "fig7_pilot_squares", "fig8_pilot_cost", "fig9_pilot_latency",
+           "snap1_pilot_criteria", "snap2_criteria_bars", "snap3_pilot_manifest"]
 
 
 def tiny_png(path, w=1300, h=600):
@@ -25,7 +27,7 @@ def tiny_png(path, w=1300, h=600):
 
 
 class ReportBuildTests(unittest.TestCase):
-    def test_charts_write_five_figures_from_the_gate_result(self):
+    def test_charts_write_every_figure(self):
         with tempfile.TemporaryDirectory() as tmp:
             art = Path(tmp) / "art"
             art.mkdir()
@@ -33,7 +35,7 @@ class ReportBuildTests(unittest.TestCase):
             subprocess.run([sys.executable, "-I", str(ROOT / "report/charts.py"), str(art), str(Path(tmp) / "c")],
                            check=True, capture_output=True)
             self.assertEqual(sorted(p.stem for p in (Path(tmp) / "c").glob("*.html")), FIGURES)
-            self.assertEqual(len(list((Path(tmp) / "c").glob("*.size"))), 5)
+            self.assertEqual(len(list((Path(tmp) / "c").glob("*.size"))), len(FIGURES))
 
     def test_build_makes_a_valid_docx_with_every_figure(self):
         with tempfile.TemporaryDirectory() as tmp:
@@ -50,7 +52,7 @@ class ReportBuildTests(unittest.TestCase):
                     self.assertIn(f"word/media/{name}.png", z.namelist())
                 doc = z.read("word/document.xml").decode("utf-8")
             self.assertIn("Can a cheaper model", doc)
-            self.assertEqual(doc.count("<wp:inline"), 5)
+            self.assertEqual(doc.count("<wp:inline"), len(FIGURES))
 
 
 if __name__ == "__main__":

@@ -199,7 +199,7 @@ class TestFigures(unittest.TestCase):
         summary = json.loads((PILOT / "summary.json").read_text())
         prices = summary["prices"]["table"]
         fig8 = self.page("fig8_pilot_cost")
-        for sid, s in summary["systems"].items():
+        for s in summary["systems"].values():
             price, tok = prices[s["model"]], s["mean_tokens"]
             inp, out = tok["prompt"] * price["input"] / 1000, tok["completion"] * price["output"] / 1000
             for value in (inp, out, inp + out):
@@ -352,6 +352,20 @@ class TestReport(unittest.TestCase):
         with tempfile.TemporaryDirectory() as tmp:
             altered = self.altered.section_text("Pilot results (provisional)")
             self.check_misses(altered, altered_copy(Path(tmp)))
+        pilot = self.built.section_text("Pilot results (provisional)")
+        self.assertIn("Three quality bars were missed: answer quality, hard groups and safety.", pilot)
+        with tempfile.TemporaryDirectory() as tmp:
+            # The missed bars come from summary.json: mark safety as met and it drops out of the text.
+            folder = Path(tmp) / "pilot"
+            shutil.copytree(PILOT, folder)
+            summary = json.loads((folder / "summary.json").read_text())
+            for c in summary["criteria"]:
+                if c.get("bar_key") == "confident_wrong_max":
+                    c["met"] = True
+            (folder / "summary.json").write_text(json.dumps(summary))
+            text = Doc(build(Path(tmp), folder)).section_text("Pilot results (provisional)")
+            self.assertIn("Two quality bars were missed: answer quality and hard groups.", text)
+            self.assertNotIn("safety rate rests on", text)
 
     def check_misses(self, text: str, folder: Path):
         role = {criteria.REFERENCE: "reference", criteria.CANDIDATE: "candidate"}

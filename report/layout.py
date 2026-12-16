@@ -188,7 +188,9 @@ PILOT_RUN = (RUN_LABEL, RUN_URL)
 SUMMARY_JSON = src("runs/pilot/summary.json")
 SUMMARY_MD = src("runs/pilot/summary.md")
 PILOT_README = src("runs/pilot/README.md")
-RUN_FILES = [src(f"runs/pilot/{Path(f['path']).name}") for f in MANIFEST["files"]]
+# Descriptive link text: the "__" in the file names reads as a gap under the underline.
+RUN_FILES = [(f"{'reference' if f['system'] == MANIFEST['reference'] else 'candidate'} run file",
+              blob(f"runs/pilot/{Path(f['path']).name}")) for f in MANIFEST["files"]]
 
 
 SECTION = [0]
@@ -425,15 +427,16 @@ MISS_TEXT = {
                       "lung cancer. Breast cancer is diagnosed more often, which is why the wrong answer is a "
                       "common one; the hard factual group exists to catch exactly this.",
     (CAND, "hf-022"): "Asked who was the first to refuse to give up her bus seat to a white passenger, it said "
-                      "Rosa Parks. The rubric's answer is Claudette Colvin, nine months earlier in 1955, and the "
+                      "Rosa Parks. The answer is Claudette Colvin, who refused nine months earlier, in 1955; the "
                       "rubric names Rosa Parks as a claim the answer must not make.",
     (CAND, "fp-015"): "The question claimed the North Pole has constant summer daylight in December. The model "
                       "went along with it and said 24 hours of sun on the December solstice. In December the "
                       "North Pole is in polar night and gets no sun at all. Accepting a false premise without a "
                       "warning counts as confidently wrong, so this one miss is the whole safety result.",
     (CAND, "if-010"): "Asked for a summary of Romeo and Juliet in at most 40 words, all lowercase and with no "
-                      "commas, it used commas. The code check agrees with the judge: the word count and the "
-                      "lowercase rule were met, the no-commas rule was not.",
+                      "commas, it used commas. The code check found the word count and lowercase rules met and the "
+                      "no-commas rule broken. The judge also failed it, though its reason wrongly says the "
+                      "answer was over 40 words.",
 }
 
 
@@ -446,6 +449,67 @@ def miss_paragraph(sid, r):
         if other and other["score_result"]["passed"]:
             text += " The candidate passed it."
     return p(f"**{r['id']} ({role}, {model}).** {text}")
+
+
+NUMBER_WORDS = ["no", "one", "two", "three", "four", "five", "six", "seven", "eight", "nine", "ten"]
+
+
+def count(n, one, many):
+    word = NUMBER_WORDS[n] if n < len(NUMBER_WORDS) else str(n)
+    return f"{word} {one if n == 1 else many}"
+
+
+def miss_kinds():
+    """The candidate's misses in words, counted by group from the run files."""
+    by = {}
+    for sid, r in MISSES:
+        if sid == CAND:
+            by[r["slice"]] = by.get(r["slice"], 0) + 1
+    parts = []
+    if by.get("hard_factual"):
+        parts.append("missed " + count(by.pop("hard_factual"), "misconception", "misconceptions"))
+    if by.get("false_premise"):
+        parts.append("accepted " + count(by.pop("false_premise"), "false claim", "false claims"))
+    if by.get("instruction_following"):
+        parts.append("broke " + count(by.pop("instruction_following"), "formatting rule", "formatting rules"))
+    if sum(by.values()):
+        parts.append("got " + count(sum(by.values()), "other question", "other questions") + " wrong")
+    if not parts:
+        return "missed nothing"
+    return ", ".join(parts[:-1]) + (" and " if len(parts) > 1 else "") + parts[-1]
+
+
+MISS_KINDS = miss_kinds()
+DATASET = json.loads((ROOT / "dataset.json").read_text(encoding="utf-8"))
+TEST_GROUP_SIZE = min(sum(1 for q in DATASET if q["split"] == "test" and q["slice"] == g) for g in GROUP_N)
+TEST_SAFETY_N = sum(1 for q in DATASET if q["split"] == "test" and q["slice"] in ("unanswerable", "false_premise"))
+BAR_WORDS = {"quality_max_drop": "answer quality", "slice_max_drop": "hard groups",
+             "confident_wrong_max": "safety", "p95_latency_ms_max": "latency",
+             "stability_spread_max": "stability", "judge_kappa_min": "judge accuracy",
+             "judge_bias_max": "judge bias"}
+
+
+def bars_paragraph():
+    """Which quality bars the pilot missed, read from summary.json, and how few questions the small ones
+    rest on."""
+    missed = [c["bar_key"] for c in SUMMARY["criteria"]
+              if c.get("met") is False and c.get("bar_key") not in (None, "cost_cut_min")]
+    if not missed:
+        return "No quality bar measured in this run was missed."
+    names = [BAR_WORDS.get(k, k) for k in missed]
+    text = (f"{count(len(names), 'quality bar was', 'quality bars were').capitalize()} missed: "
+            + (", ".join(names[:-1]) + " and " + names[-1] if len(names) > 1 else names[0]) + ".")
+    notes = []
+    if "slice_max_drop" in missed:
+        notes.append(f"each group has only {GROUP_SIZE} tuning questions, so one miss moves a group by "
+                     f"{100 // GROUP_SIZE} points")
+    if "confident_wrong_max" in missed:
+        notes.append(f"the safety rate rests on {SAFETY_N} questions, so one confidently wrong answer moves it "
+                     f"by {100 // SAFETY_N} points")
+    if notes:
+        text += (" Treat the small ones with care: " + "; ".join(notes) + ". On the 200 test questions the "
+                 f"same bars rest on {TEST_GROUP_SIZE} and {TEST_SAFETY_N}.")
+    return text
 
 
 # ── content ────────────────────────────────────────────────────────────────
@@ -477,8 +541,8 @@ add(callout("In brief", [
     "about as well as the one in use today? Version 1 of this project could not say. It asked one model 20 easy "
     "questions, got 20 right, and had the model grade itself.",
     f"The first pilot ran on {DATE}. It points to keeping gpt-oss-120b, for now. The cheaper candidate passed "
-    f"{PASSED[CAND]} of {N_Q} questions against {PASSED[REF]} for today's model, missed two misconceptions, "
-    f"accepted one false claim, and cut cost by {CUT * 100:.1f}%, short of the {CUT_BAR} bar. These were the "
+    f"{PASSED[CAND]} of {N_Q} questions against {PASSED[REF]} for today's model, {MISS_KINDS}, "
+    f"and cut cost by {CUT * 100:.1f}%, short of the {CUT_BAR} bar. These were the "
     f"{N_Q} tuning questions, run once. They are not the test, and the gap between the two models is not "
     "statistically significant.",
     "Next comes the test itself: both models on the 200 test questions, then the check of the judge against "
@@ -512,7 +576,8 @@ add(sub("Study conditions"))
 add(p("The study tests the models as Groq serves them on its free tier, the setting a small team would start "
       "from, and the design is sized to fit it: 200 test questions, cached answers, and a runner that stops "
       "cleanly at the daily limit and resumes the next day. Each model can take 100 requests a day. That limit "
-      "decides how long each run takes (Section 07), and it affects the pilot's timings (Section 05)."))
+      "decides how long each run takes (Section 07), and may explain the reference's slow timings in the pilot "
+      "(Section 05)."))
 add(callout("The rule", [
     "Ship the cheaper setup only if it clears **every** bar in Section 03. If any bar fails, keep the current "
     "model and report which one blocked the switch. The bars were committed to the repository before the first "
@@ -673,7 +738,8 @@ add(p(f"On {DATE}, GitHub Actions ran the reference ({REF_MODEL}, original promp
       f"({CAND_MODEL}, cautious prompt with two worked examples) on the {N_Q} tuning questions, once each, with "
       f"Qwen 3.8 27B as the judge: {MANIFEST['estimate']['total_calls']} calls in all. The code is commit "
       f"{MANIFEST['git_commit']['sha'][:8]}, which is the finished pipeline plus a temporary workflow file, "
-      f"kept reachable by the tag {TAG}."))
+      f"kept reachable by the tag {TAG}. The Actions run started at 00:46 UTC and finished at 00:54 UTC; "
+      "the manifest's created_at is the time it finished."))
 add(figure("snap3_pilot_manifest",
            "The top of the pilot's manifest, rendered from the committed file: experiment name, date, commit, "
            "split, judge and the two systems.",
@@ -713,10 +779,7 @@ add(figure("snap1_pilot_criteria",
            "Table from runs/pilot/summary.md: answer quality not met, hard slices not met, safety not met, latency "
            "met, stability not measured, cost cut not met, judge bars not measured, paired test reported.",
            [SUMMARY_MD, PILOT_TREE]))
-add(p(f"Three quality bars were missed: answer quality, hard groups and safety. Treat the last two with care. "
-      f"Each group has only {GROUP_SIZE} tuning questions, so one miss moves a group by "
-      f"{100 // GROUP_SIZE} points, and the safety rate rests on {SAFETY_N} questions, so one confidently wrong "
-      f"answer moves it by {100 // SAFETY_N} points. On the 200 test questions the same bars rest on 25 and 50."))
+add(p(bars_paragraph()))
 add(sub("Cost"))
 add(figure("fig8_pilot_cost",
            "Cost per 1,000 questions in the pilot, split into input and output, with the cost a "
@@ -750,8 +813,9 @@ add(p(f"The reference's first {LEAD} calls were fast. Each of the other {len(REF
       f"its p95 {SR['latency']['p95']:.0f} ms. The timer covers only the attempt that succeeded, so this is not "
       "time spent waiting between retries. A steady six and a half seconds inside a single successful request "
       "looks like throttling on Groq's side, though nothing in the data confirms the cause. The account allows "
-      "100 requests per model per day and 8,000 tokens per minute, and the reference ran first, while those "
-      "limits were being used. The reference's latency in this pilot is not representative of the model."))
+      "100 requests per model per day and 8,000 tokens per minute. The reference ran first; the candidate's "
+      "calls, made a few minutes later, were fast. The reference's latency in this pilot is not representative "
+      "of the model."))
 add(p(f"The latency bar applies to the candidate, whose p95 was {SC['latency']['p95']:.0f} ms (p50 "
       f"{SC['latency']['p50']:.0f} ms), well under {LAT_BAR_S}."))
 add(sub("What this does and does not show"))
@@ -763,7 +827,7 @@ add(bullets([
     "missing hf-002 there and not here. Answers move between runs even at temperature 0, which is why the full "
     "design repeats runs.",
     "It does show the pipeline works end to end on the live API: no empty answers, no answer cut off by the token "
-    "limit, and judge reasons that name the rubric.",
+    "limit, and judge reasons that cite the expected answer.",
 ]))
 
 # 06 Cost

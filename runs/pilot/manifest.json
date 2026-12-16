@@ -1,0 +1,57 @@
+{
+  "name": "pilot",
+  "created_at": "2026-12-16T00:54:04",
+  "git_commit": {
+    "sha": "ace02e69d45b7692cff4a023b0fe51375d5c717b",
+    "dirty": true
+  },
+  "split": "dev",
+  "slices": null,
+  "runs": 1,
+  "scorer": "llm_judge",
+  "judge": {
+    "model": "qwen/qwen3.8-27b",
+    "mode": "scale5",
+    "rubric": true
+  },
+  "reference": "gptoss120b-default",
+  "systems": [
+    {
+      "id": "gptoss120b-default",
+      "role": "Today's system, the reference",
+      "kind": "model",
+      "model": "openai/gpt-oss-120b",
+      "prompt": "default",
+      "few_shot": false,
+      "overrides": {}
+    },
+    {
+      "id": "gptoss20b-cautious-fewshot",
+      "role": "Can prompting close the size gap?",
+      "kind": "model",
+      "model": "openai/gpt-oss-20b",
+      "prompt": "cautious",
+      "few_shot": true,
+      "overrides": {}
+    }
+  ],
+  "estimate": {
+    "answer_calls": 80,
+    "judge_calls": 80,
+    "total_calls": 160
+  },
+  "complete": true,
+  "stopped_at": null,
+  "files": [
+    {
+      "system": "gptoss120b-default",
+      "run_index": 0,
+      "path": "runs/pilot/gptoss120b-default__run0.json"
+    },
+    {
+      "system": "gptoss20b-cautious-fewshot",
+      "run_index": 0,
+      "path": "runs/pilot/gptoss20b-cautious-fewshot__run0.json"
+    }
+  ]
+}

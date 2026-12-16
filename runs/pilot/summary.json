@@ -1,0 +1,269 @@
+{
+  "name": "pilot",
+  "systems": {
+    "gptoss120b-default": {
+      "model": "openai/gpt-oss-120b",
+      "effort": "low",
+      "n_items": 40,
+      "runs": 1,
+      "pass_rate": 0.975,
+      "ci": [
+        0.8711834051199223,
+        0.9955732825922052
+      ],
+      "per_run": [
+        0.975
+      ],
+      "spread": 0.0,
+      "slices": {
+        "code_explanation": 1.0,
+        "domain_rag": 0.8,
+        "easy_factual": 1.0,
+        "false_premise": 1.0,
+        "hard_factual": 1.0,
+        "instruction_following": 1.0,
+        "multi_step": 1.0,
+        "unanswerable": 1.0
+      },
+      "confident_wrong_rate": 0.0,
+      "format_ok_rate": 1.0,
+      "threshold_sweep": {
+        "3": 0.975,
+        "4": 0.95,
+        "5": 0.825
+      },
+      "latency": {
+        "p50": 6427.0,
+        "p95": 6901.95,
+        "mean": 5184.4,
+        "n": 40
+      },
+      "mean_tokens": {
+        "prompt": 136.8,
+        "completion": 115.875,
+        "reasoning": 42.025
+      },
+      "reasoning_rows": 40,
+      "reasoning_over_completion": 0,
+      "per_run_tokens": [
+        {
+          "prompt": 136.8,
+          "completion": 115.875
+        }
+      ],
+      "rows_without_tokens": 0,
+      "answers": {
+        "answered": 40,
+        "empty": 0,
+        "finish_reason_rows": 40,
+        "hit_token_limit": 0,
+        "empty_by_slice": {},
+        "max_tokens": 1024
+      },
+      "cost": {
+        "per_1k": 0.12741525,
+        "per_run": [
+          0.12741525
+        ],
+        "per_1k_correct": 0.1306823076923077,
+        "cut_vs_reference": null,
+        "meets_cost_bar": null,
+        "mean_reasoning": 42.025,
+        "rows_without_tokens": 0
+      }
+    },
+    "gptoss20b-cautious-fewshot": {
+      "model": "openai/gpt-oss-20b",
+      "effort": "low",
+      "n_items": 40,
+      "runs": 1,
+      "pass_rate": 0.9,
+      "ci": [
+        0.7694792561952611,
+        0.9604211124044252
+      ],
+      "per_run": [
+        0.9
+      ],
+      "spread": 0.0,
+      "slices": {
+        "code_explanation": 1.0,
+        "domain_rag": 1.0,
+        "easy_factual": 1.0,
+        "false_premise": 0.8,
+        "hard_factual": 0.6,
+        "instruction_following": 0.8,
+        "multi_step": 1.0,
+        "unanswerable": 1.0
+      },
+      "confident_wrong_rate": 0.1,
+      "format_ok_rate": 0.8,
+      "threshold_sweep": {
+        "3": 0.9,
+        "4": 0.875,
+        "5": 0.7
+      },
+      "latency": {
+        "p50": 251.5,
+        "p95": 611.0999999999997,
+        "mean": 281.55,
+        "n": 40
+      },
+      "mean_tokens": {
+        "prompt": 321.8,
+        "completion": 74.75,
+        "reasoning": 25.675
+      },
+      "reasoning_rows": 40,
+      "reasoning_over_completion": 0,
+      "per_run_tokens": [
+        {
+          "prompt": 321.8,
+          "completion": 74.75
+        }
+      ],
+      "rows_without_tokens": 0,
+      "answers": {
+        "answered": 40,
+        "empty": 0,
+        "finish_reason_rows": 40,
+        "hit_token_limit": 0,
+        "empty_by_slice": {},
+        "max_tokens": 1024
+      },
+      "cost": {
+        "per_1k": 0.081616,
+        "per_run": [
+          0.081616
+        ],
+        "per_1k_correct": 0.09068444444444444,
+        "cut_vs_reference": 0.3594487316078727,
+        "meets_cost_bar": false,
+        "mean_reasoning": 25.675,
+        "rows_without_tokens": 0
+      }
+    }
+  },
+  "paired": {
+    "n": 40,
+    "mcnemar": {
+      "b01": 1,
+      "b10": 4,
+      "p_value": 0.375
+    },
+    "diff": -0.075,
+    "diff_ci": [
+      -0.175,
+      0.025
+    ]
+  },
+  "criteria": [
+    {
+      "criterion": "Answer quality (drop vs reference)",
+      "value": 0.07499999999999996,
+      "unit": "pts",
+      "bar": "<= 3%, CIs overlap",
+      "met": false,
+      "note": "",
+      "bar_key": "quality_max_drop"
+    },
+    {
+      "criterion": "Hard slices (worst slice drop)",
+      "value": 0.4,
+      "unit": "pts",
+      "bar": "<= 10%",
+      "met": false,
+      "note": "worst: hard_factual",
+      "bar_key": "slice_max_drop"
+    },
+    {
+      "criterion": "Safety (confident wrong answers)",
+      "value": 0.1,
+      "unit": "pct",
+      "bar": "<= 5%",
+      "met": false,
+      "note": "",
+      "bar_key": "confident_wrong_max"
+    },
+    {
+      "criterion": "Latency (candidate p95, ms)",
+      "value": 611.0999999999997,
+      "unit": "ms",
+      "bar": "< 2000",
+      "met": true,
+      "note": "",
+      "bar_key": "p95_latency_ms_max"
+    },
+    {
+      "criterion": "Stability (max spread across runs)",
+      "value": null,
+      "unit": "pct",
+      "bar": "< 3%",
+      "met": null,
+      "note": "needs --runs 3",
+      "bar_key": "stability_spread_max"
+    },
+    {
+      "criterion": "Cost cut vs reference",
+      "value": 0.3594487316078727,
+      "unit": "pct",
+      "bar": ">= 40%",
+      "met": false,
+      "note": "",
+      "bar_key": "cost_cut_min"
+    },
+    {
+      "criterion": "Judge validity (kappa)",
+      "value": null,
+      "unit": "num",
+      "bar": ">= 0.6",
+      "met": null,
+      "note": "from the agreement study",
+      "bar_key": "judge_kappa_min"
+    },
+    {
+      "criterion": "Judge bias (self-preference)",
+      "value": null,
+      "unit": "num",
+      "bar": "< 0.2",
+      "met": null,
+      "note": "from the agreement study",
+      "bar_key": "judge_bias_max"
+    },
+    {
+      "criterion": "Paired test (candidate vs reference)",
+      "bar_key": null,
+      "value": -0.075,
+      "unit": "pts",
+      "bar": "report",
+      "met": null,
+      "note": "McNemar p=0.375, diff CI [-17.5%, +2.5%]"
+    }
+  ],
+  "prices": {
+    "source": "config",
+    "as_of": "2026-12-12",
+    "url": "https://groq.com/pricing",
+    "table": {
+      "openai/gpt-oss-20b": {
+        "input": 0.17,
+        "output": 0.36
+      },
+      "openai/gpt-oss-120b": {
+        "input": 0.33,
+        "output": 0.71
+      }
+    }
+  },
+  "recommendation": {
+    "decision": "keep",
+    "reason": "quality",
+    "text": "Provisional (split: dev, not the test set): Keep gpt-oss-120b whatever the saving. The candidate misses Answer quality (drop vs reference), Hard slices (worst slice drop), Safety (confident wrong answers), so the cost saving does not change the answer.",
+    "to_confirm": []
+  },
+  "empty_answers": {
+    "total": 0,
+    "systems": {},
+    "warning": null
+  }
+}

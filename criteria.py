@@ -15,7 +15,24 @@ summarize.py turns the bars into one of three outcomes:
 - switch: no quality bar is missed and the cost cut meets the bar. Any quality bar
   that could not be measured here (the judge bars, and latency or stability when
   missing) is listed as still to confirm before acting.
+
+The study tests the two hypotheses in HYPOTHESES below. They restate the bars in BARS in
+plain words; the numbers come from BARS, not the other way round.
 """
+
+HYPOTHESES = (
+    ("H1 (the swap): On the 200 test questions, gpt-oss-20b with the cautious prompt and two worked "
+     "examples does as well as gpt-oss-120b with its original prompt, and costs at least 40% less. "
+     "Doing as well means all of these hold: its pass rate is no more than 3 points lower and the two "
+     "95% confidence intervals overlap; no question group drops by more than 10 points; no more than "
+     "5% of its answers to unanswerable and false-premise questions are confidently wrong; 95% of its "
+     "responses arrive in under 2 seconds; and its pass rate varies by less than 3 points across 3 "
+     "repeat runs. Cost is per 1,000 questions at Groq's list prices of 12 December 2026. Both models "
+     "are used as Groq serves them on its free tier, with that tier's daily limits."),
+    ("H2 (the judge): The LLM judge from a different model family, Qwen 3.8 27B, agrees with blind "
+     "human labels well enough to replace a person reading answers: Cohen's kappa of at least 0.6 on "
+     "150 hand-labelled answers, and a self-preference gap under 0.2 points on the 1 to 5 scale."),
+)
 
 CANDIDATE = "gptoss20b-cautious-fewshot"   # the cheaper system we hope to ship
 REFERENCE = "gptoss120b-default"           # today's system

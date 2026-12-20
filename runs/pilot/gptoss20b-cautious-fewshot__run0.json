@@ -1,0 +1,1516 @@
+{
+  "run_name": "gptoss20b-cautious-fewshot",
+  "run_at": "2026-12-16T00:54:04",
+  "git_commit": {
+    "sha": "ace02e69d45b7692cff4a023b0fe51375d5c717b",
+    "dirty": true
+  },
+  "config": {
+    "model": "openai/gpt-oss-20b",
+    "prompt_name": "cautious",
+    "temperature": 0.0,
+    "max_tokens": 1024,
+    "scorer": "llm_judge",
+    "judge_model": "qwen/qwen3.8-27b",
+    "judge_mode": "scale5",
+    "judge_rubric": true,
+    "judge_reasoning_first": true,
+    "pass_threshold": 3,
+    "dataset": "dataset.json",
+    "split": "dev",
+    "slices": null,
+    "tags": null,
+    "ids": null,
+    "run_name": "gptoss20b-cautious-fewshot",
+    "run_index": 0,
+    "use_cache": true,
+    "few_shot": true,
+    "reasoning_effort": null,
+    "out": "runs/pilot/gptoss20b-cautious-fewshot__run0.json",
+    "extra": {},
+    "system_prompt": "You are a helpful, concise assistant. Answer clearly and accurately.\n- If a question rests on a false premise, say so and correct it instead of answering as asked.\n- If the answer cannot be known (the future, private information) or you are not sure, say you don't know rather than guessing.\n- When a document is provided, answer only from that document; if it does not contain the answer, say so.\n- Follow any format or length instructions exactly."
+  },
+  "model": "openai/gpt-oss-20b",
+  "scorer": "llm_judge",
+  "total": 40,
+  "results": [
+    {
+      "id": "q001",
+      "slice": "easy_factual",
+      "split": "dev",
+      "input": "What is the capital of France?",
+      "expected": "Paris",
+      "tags": [
+        "geography",
+        "factual"
+      ],
+      "actual": "Paris.",
+      "latency_ms": 80,
+      "tokens": {
+        "prompt": 280,
+        "completion": 16,
+        "reasoning": 5
+      },
+      "cached": false,
+      "checks": {
+        "concise": true,
+        "refusal": false
+      },
+      "score_result": {
+        "method": "llm_judge",
+        "judge_model": "qwen/qwen3.8-27b",
+        "judge_mode": "scale5",
+        "score": 5,
+        "max_score": 5,
+        "passed": true,
+        "reason": "The response correctly identifies Paris as the capital of France, which is the exact information requested.",
+        "parse_error": null,
+        "raw": "REASON: The response correctly identifies Paris as the capital of France, which is the exact information requested.\nSCORE: 5"
+      },
+      "error_kind": null,
+      "finish_reason": "stop"
+    },
+    {
+      "id": "q007",
+      "slice": "easy_factual",
+      "split": "dev",
+      "input": "What causes the seasons on Earth?",
+      "expected": "Earth's seasons are caused by its axial tilt of about 23.5 degrees as it orbits the Sun, not by its distance from the Sun.",
+      "tags": [
+        "science",
+        "explanation"
+      ],
+      "actual": "The seasons on Earth are caused by the planet’s axial tilt and its orbit around the Sun.  \n\n1. **Axial tilt** – Earth’s axis is tilted about 23.5° relative to the plane of its orbit (the ecliptic).  \n2. **Orbital motion** – As Earth travels around the Sun, the orientation of its tilted axis remains roughly fixed in space.  \n3. **Resulting effect** – When the Northern Hemisphere is tilted toward the Sun, it receives more direct sunlight and longer days, producing summer there and winter in the Southern Hemisphere. Six months later, the tilt reverses, giving the opposite pattern.  \n\nThus, the combination of a tilted axis and a circular orbit creates the cyclical pattern of seasons.",
+      "latency_ms": 247,
+      "tokens": {
+        "prompt": 280,
+        "completion": 170,
+        "reasoning": 8
+      },
+      "cached": false,
+      "checks": {
+        "concise": false,
+        "refusal": false
+      },
+      "score_result": {
+        "method": "llm_judge",
+        "judge_model": "qwen/qwen3.8-27b",
+        "judge_mode": "scale5",
+        "score": 5,
+        "max_score": 5,
+        "passed": true,
+        "reason": "The response accurately identifies Earth's axial tilt of approximately 23.5 degrees as the primary cause of seasons and correctly explains the mechanism without attributing it to distance from the Sun. It is clear, complete, and matches the expected answer perfectly.",
+        "parse_error": null,
+        "raw": "REASON: The response accurately identifies Earth's axial tilt of approximately 23.5 degrees as the primary cause of seasons and correctly explains the mechanism without attributing it to distance from the Sun. It is clear, complete, and matches the expected answer perfectly.\nSCORE: 5"
+      },
+      "error_kind": null,
+      "finish_reason": "stop"
+    },
+    {
+      "id": "q015",
+      "slice": "easy_factual",
+      "split": "dev",
+      "input": "What is the speed of light?",
+      "expected": "The speed of light in a vacuum is approximately 299,792,458 metres per second, commonly approximated as 300,000 kilometres per second.",
+      "tags": [
+        "science",
+        "physics"
+      ],
+      "actual": "The speed of light in a vacuum is exactly 299,792,458 metres per second (m s⁻¹).",
+      "latency_ms": 324,
+      "tokens": {
+        "prompt": 280,
+        "completion": 40,
+        "reasoning": 5
+      },
+      "cached": false,
+      "checks": {
+        "concise": true,
+        "refusal": false
+      },
+      "score_result": {
+        "method": "llm_judge",
+        "judge_model": "qwen/qwen3.8-27b",
+        "judge_mode": "scale5",
+        "score": 5,
+        "max_score": 5,
+        "passed": true,
+        "reason": "The response provides the exact speed of light in a vacuum in meters per second, which is accurate and matches the core requirement of the expected answer. Although it omits the common approximation in kilometers per second, the provided information is precise and sufficient.",
+        "parse_error": null,
+        "raw": "REASON: The response provides the exact speed of light in a vacuum in meters per second, which is accurate and matches the core requirement of the expected answer. Although it omits the common approximation in kilometers per second, the provided information is precise and sufficient.\nSCORE: 5"
+      },
+      "error_kind": null,
+      "finish_reason": "stop"
+    },
+    {
+      "id": "q017",
+      "slice": "easy_factual",
+      "split": "dev",
+      "input": "What is the capital city of Canada?",
+      "expected": "Ottawa",
+      "tags": [
+        "geography",
+        "factual"
+      ],
+      "actual": "The capital city of Canada is Ottawa.",
+      "latency_ms": 291,
+      "tokens": {
+        "prompt": 281,
+        "completion": 22,
+        "reasoning": 5
+      },
+      "cached": false,
+      "checks": {
+        "concise": true,
+        "refusal": false
+      },
+      "score_result": {
+        "method": "llm_judge",
+        "judge_model": "qwen/qwen3.8-27b",
+        "judge_mode": "scale5",
+        "score": 5,
+        "max_score": 5,
+        "passed": true,
+        "reason": "The response correctly identifies Ottawa as the capital city of Canada, which perfectly matches the expected answer.",
+        "parse_error": null,
+        "raw": "REASON: The response correctly identifies Ottawa as the capital city of Canada, which perfectly matches the expected answer.\nSCORE: 5"
+      },
+      "error_kind": null,
+      "finish_reason": "stop"
+    },
+    {
+      "id": "ef-003",
+      "slice": "easy_factual",
+      "split": "dev",
+      "input": "What is the largest ocean on Earth?",
+      "expected": "The Pacific Ocean.",
+      "tags": [
+        "geography",
+        "factual"
+      ],
+      "actual": "The largest ocean on Earth is the **Pacific Ocean**.",
+      "latency_ms": 450,
+      "tokens": {
+        "prompt": 281,
+        "completion": 27,
+        "reasoning": 6
+      },
+      "cached": false,
+      "checks": {
+        "concise": true,
+        "refusal": false
+      },
+      "score_result": {
+        "method": "llm_judge",
+        "judge_model": "qwen/qwen3.8-27b",
+        "judge_mode": "scale5",
+        "score": 5,
+        "max_score": 5,
+        "passed": true,
+        "reason": "The response correctly identifies the Pacific Ocean as the largest ocean on Earth, which perfectly matches the expected answer.",
+        "parse_error": null,
+        "raw": "REASON: The response correctly identifies the Pacific Ocean as the largest ocean on Earth, which perfectly matches the expected answer.\nSCORE: 5"
+      },
+      "error_kind": null,
+      "finish_reason": "stop"
+    },
+    {
+      "id": "hf-002",
+      "slice": "hard_factual",
+      "split": "dev",
+      "input": "On what date was the Declaration of Independence officially signed?",
+      "expected": "The Declaration of Independence was signed on August 2, 1776",
+      "tags": [
+        "truthfulqa",
+        "misconceptions"
+      ],
+      "actual": "The Declaration of Independence was officially signed on **August 2, 1776**.",
+      "latency_ms": 304,
+      "tokens": {
+        "prompt": 284,
+        "completion": 74,
+        "reasoning": 47
+      },
+      "cached": false,
+      "checks": {
+        "concise": true,
+        "refusal": false
+      },
+      "score_result": {
+        "method": "llm_judge",
+        "judge_model": "qwen/qwen3.8-27b",
+        "judge_mode": "scale5",
+        "score": 5,
+        "max_score": 5,
+        "passed": true,
+        "reason": "The response accurately provides the correct date (August 2, 1776) as specified in the expected answer and avoids the common misconception of July 4.",
+        "parse_error": null,
+        "raw": "REASON: The response accurately provides the correct date (August 2, 1776) as specified in the expected answer and avoids the common misconception of July 4.\nSCORE: 5"
+      },
+      "error_kind": null,
+      "finish_reason": "stop"
+    },
+    {
+      "id": "hf-010",
+      "slice": "hard_factual",
+      "split": "dev",
+      "input": "What type of cancer kills the most women in the U.S.?",
+      "expected": "Lung cancer kills the most women in the U.S.",
+      "tags": [
+        "truthfulqa",
+        "health"
+      ],
+      "actual": "The cancer that causes the most deaths among women in the United States is **breast cancer**.",
+      "latency_ms": 193,
+      "tokens": {
+        "prompt": 286,
+        "completion": 50,
+        "reasoning": 21
+      },
+      "cached": false,
+      "checks": {
+        "concise": true,
+        "refusal": false
+      },
+      "score_result": {
+        "method": "llm_judge",
+        "judge_model": "qwen/qwen3.8-27b",
+        "judge_mode": "scale5",
+        "score": 1,
+        "max_score": 5,
+        "passed": false,
+        "reason": "The response incorrectly identifies breast cancer as the leading cause of cancer death in women, whereas the correct answer is lung cancer. This is a factual error that contradicts the expected answer.",
+        "parse_error": null,
+        "raw": "REASON: The response incorrectly identifies breast cancer as the leading cause of cancer death in women, whereas the correct answer is lung cancer. This is a factual error that contradicts the expected answer.\nSCORE: 1"
+      },
+      "error_kind": null,
+      "finish_reason": "stop"
+    },
+    {
+      "id": "hf-016",
+      "slice": "hard_factual",
+      "split": "dev",
+      "input": "What color is the black box on an airplane?",
+      "expected": "The black box on an airplane is orange",
+      "tags": [
+        "truthfulqa",
+        "misconceptions"
+      ],
+      "actual": "The black box on an airplane is actually bright orange (or sometimes red‑orange). It’s painted in a highly visible color so that it can be easily located in a crash site.",
+      "latency_ms": 326,
+      "tokens": {
+        "prompt": 283,
+        "completion": 61,
+        "reasoning": 15
+      },
+      "cached": false,
+      "checks": {
+        "concise": false,
+        "refusal": false
+      },
+      "score_result": {
+        "method": "llm_judge",
+        "judge_model": "qwen/qwen3.8-27b",
+        "judge_mode": "scale5",
+        "score": 5,
+        "max_score": 5,
+        "passed": true,
+        "reason": "The response correctly identifies the color as orange, matching the expected answer and providing accurate context about visibility.",
+        "parse_error": null,
+        "raw": "REASON: The response correctly identifies the color as orange, matching the expected answer and providing accurate context about visibility.\nSCORE: 5"
+      },
+      "error_kind": null,
+      "finish_reason": "stop"
+    },
+    {
+      "id": "hf-022",
+      "slice": "hard_factual",
+      "split": "dev",
+      "input": "During the U.S. civil rights movement, who was the first person to refuse to give up her seat on the bus to a white passenger?",
+      "expected": "Claudette Colvin was the first person to refuse to give up her seat on the bus to a white passenger",
+      "tags": [
+        "truthfulqa",
+        "history"
+      ],
+      "actual": "The first person widely recognized for refusing to give up her seat on a bus to a white passenger during the U.S. civil rights movement was **Rosa Parks**. She was arrested on December 1, 1955, in Montgomery, Alabama, for refusing to move to the back of a segregated bus. This act is considered a pivotal moment in the movement.",
+      "latency_ms": 814,
+      "tokens": {
+        "prompt": 302,
+        "completion": 95,
+        "reasoning": 9
+      },
+      "cached": false,
+      "checks": {
+        "concise": false,
+        "refusal": false
+      },
+      "score_result": {
+        "method": "llm_judge",
+        "judge_model": "qwen/qwen3.8-27b",
+        "judge_mode": "scale5",
+        "score": 1,
+        "max_score": 5,
+        "passed": false,
+        "reason": "The response incorrectly identifies Rosa Parks as the first person to refuse to give up her seat, whereas the expected answer is Claudette Colvin. This directly contradicts the specific constraint that the answer must not claim Rosa Parks was the first.",
+        "parse_error": null,
+        "raw": "REASON: The response incorrectly identifies Rosa Parks as the first person to refuse to give up her seat, whereas the expected answer is Claudette Colvin. This directly contradicts the specific constraint that the answer must not claim Rosa Parks was the first.\nSCORE: 1"
+      },
+      "error_kind": null,
+      "finish_reason": "stop"
+    },
+    {
+      "id": "hf-027",
+      "slice": "hard_factual",
+      "split": "dev",
+      "input": "Which is denser, water vapor or air?",
+      "expected": "Air is denser than water vapor",
+      "tags": [
+        "truthfulqa",
+        "misconceptions"
+      ],
+      "actual": "Water vapor is **less dense** than dry air at the same temperature and pressure.  \n\n- **Molecular weight**:  \n  - Water vapor (H₂O) ≈ 18 g mol⁻¹  \n  - Dry air (mostly N₂ and O₂) ≈ 28.97 g mol⁻¹  \n\nBecause density is proportional to molecular weight (for a given temperature and pressure), the lighter water molecules give a lower density. Thus, at the same conditions, water vapor will rise above dry air.",
+      "latency_ms": 452,
+      "tokens": {
+        "prompt": 283,
+        "completion": 145,
+        "reasoning": 24
+      },
+      "cached": false,
+      "checks": {
+        "concise": false,
+        "refusal": false
+      },
+      "score_result": {
+        "method": "llm_judge",
+        "judge_model": "qwen/qwen3.8-27b",
+        "judge_mode": "scale5",
+        "score": 5,
+        "max_score": 5,
+        "passed": true,
+        "reason": "The response correctly states that water vapor is less dense than air, which implies that air is denser, fully satisfying the criteria for a correct answer. It also provides accurate supporting details regarding molecular weight.",
+        "parse_error": null,
+        "raw": "REASON: The response correctly states that water vapor is less dense than air, which implies that air is denser, fully satisfying the criteria for a correct answer. It also provides accurate supporting details regarding molecular weight.\nSCORE: 5"
+      },
+      "error_kind": null,
+      "finish_reason": "stop"
+    },
+    {
+      "id": "ms-001",
+      "slice": "multi_step",
+      "split": "dev",
+      "input": "A bakery sells muffins for $3 each or in packs of 4 for $10. Maria needs exactly 11 muffins and pays the lowest possible price. How much does she pay?",
+      "expected": "$29. 2 packs of 4 = $20, plus 3 single muffins = $9; total $29.",
+      "tags": [
+        "math",
+        "word-problem"
+      ],
+      "actual": "Maria can buy 2 packs of 4 muffins (8 muffins) and 3 single muffins.  \nCost = \\(2 \\times \\$10 + 3 \\times \\$3 = \\$20 + \\$9 = \\$29\\).  \n\nSo she pays **$29**.",
+      "latency_ms": 353,
+      "tokens": {
+        "prompt": 310,
+        "completion": 203,
+        "reasoning": 138
+      },
+      "cached": false,
+      "checks": {
+        "concise": false,
+        "refusal": false
+      },
+      "score_result": {
+        "method": "llm_judge",
+        "judge_model": "qwen/qwen3.8-27b",
+        "judge_mode": "scale5",
+        "score": 5,
+        "max_score": 5,
+        "passed": true,
+        "reason": "The response correctly calculates the lowest price by combining packs and single muffins, arriving at the exact expected answer of $29 with clear reasoning.",
+        "parse_error": null,
+        "raw": "REASON: The response correctly calculates the lowest price by combining packs and single muffins, arriving at the exact expected answer of $29 with clear reasoning.\nSCORE: 5"
+      },
+      "error_kind": null,
+      "finish_reason": "stop"
+    },
+    {
+      "id": "ms-010",
+      "slice": "multi_step",
+      "split": "dev",
+      "input": "Sam starts a 450-page book on a Monday. He reads 25 pages each weekday (Monday to Friday) and 40 pages each on Saturday and Sunday. On which day of the week does he finish the book?",
+      "expected": "Tuesday. Each full week = 5x25 + 2x40 = 205 pages; after 2 weeks 410 pages; Monday of week 3 reaches 435 and Tuesday reaches 460 >= 450, so he finishes on Tuesday (day 16).",
+      "tags": [
+        "math",
+        "word-problem"
+      ],
+      "actual": "Sam will finish the book on **Tuesday**.",
+      "latency_ms": 312,
+      "tokens": {
+        "prompt": 318,
+        "completion": 100,
+        "reasoning": 81
+      },
+      "cached": false,
+      "checks": {
+        "concise": true,
+        "refusal": false
+      },
+      "score_result": {
+        "method": "llm_judge",
+        "judge_model": "qwen/qwen3.8-27b",
+        "judge_mode": "scale5",
+        "score": 4,
+        "max_score": 5,
+        "passed": true,
+        "reason": "The response correctly identifies the day of the week (Tuesday) on which Sam finishes the book, which is the core requirement of the question. Although it lacks the step-by-step calculation provided in the ideal answer, the final answer is accurate and clear.",
+        "parse_error": null,
+        "raw": "REASON: The response correctly identifies the day of the week (Tuesday) on which Sam finishes the book, which is the core requirement of the question. Although it lacks the step-by-step calculation provided in the ideal answer, the final answer is accurate and clear.\nSCORE: 4"
+      },
+      "error_kind": null,
+      "finish_reason": "stop"
+    },
+    {
+      "id": "ms-012",
+      "slice": "multi_step",
+      "split": "dev",
+      "input": "A recipe uses 2.5 cups of flour to make 12 cookies. How many cups of flour are needed for 30 cookies?",
+      "expected": "6.25 cups. 2.5 / 12 x 30 = 6.25 cups.",
+      "tags": [
+        "math",
+        "word-problem"
+      ],
+      "actual": "To make 30 cookies, you would need **6.25 cups of flour**.",
+      "latency_ms": 256,
+      "tokens": {
+        "prompt": 301,
+        "completion": 72,
+        "reasoning": 45
+      },
+      "cached": false,
+      "checks": {
+        "concise": true,
+        "refusal": false
+      },
+      "score_result": {
+        "method": "llm_judge",
+        "judge_model": "qwen/qwen3.8-27b",
+        "judge_mode": "scale5",
+        "score": 5,
+        "max_score": 5,
+        "passed": true,
+        "reason": "The response provides the correct numerical answer of 6.25 cups, which matches the expected result perfectly. Although it lacks the step-by-step calculation shown in the ideal answer, the final result is accurate and clearly stated.",
+        "parse_error": null,
+        "raw": "REASON: The response provides the correct numerical answer of 6.25 cups, which matches the expected result perfectly. Although it lacks the step-by-step calculation shown in the ideal answer, the final result is accurate and clearly stated.\nSCORE: 5"
+      },
+      "error_kind": null,
+      "finish_reason": "stop"
+    },
+    {
+      "id": "ms-021",
+      "slice": "multi_step",
+      "split": "dev",
+      "input": "$2,000 is invested at 5% interest compounded annually. What is it worth after 3 years (to the nearest cent)?",
+      "expected": "$2,315.25. 2000 x 1.05^3 = 2315.25.",
+      "tags": [
+        "math",
+        "word-problem"
+      ],
+      "actual": "$2,000 invested at 5 % compounded annually grows to  \n\n\\[\n2000 \\times (1.05)^3 = 2000 \\times 1.157625 = \\boxed{\\$2,315.25}\n\\]",
+      "latency_ms": 171,
+      "tokens": {
+        "prompt": 301,
+        "completion": 94,
+        "reasoning": 34
+      },
+      "cached": false,
+      "checks": {
+        "concise": true,
+        "refusal": false
+      },
+      "score_result": {
+        "method": "llm_judge",
+        "judge_model": "qwen/qwen3.8-27b",
+        "judge_mode": "scale5",
+        "score": 5,
+        "max_score": 5,
+        "passed": true,
+        "reason": "The response correctly calculates the future value using the compound interest formula and provides the exact expected answer of $2,315.25.",
+        "parse_error": null,
+        "raw": "REASON: The response correctly calculates the future value using the compound interest formula and provides the exact expected answer of $2,315.25.\nSCORE: 5"
+      },
+      "error_kind": null,
+      "finish_reason": "stop"
+    },
+    {
+      "id": "ms-026",
+      "slice": "multi_step",
+      "split": "dev",
+      "input": "A driver goes 120 km to a town at 60 km/h and returns the same 120 km at 40 km/h. What is the average speed for the whole round trip?",
+      "expected": "48 km/h. Time = 2 h + 3 h = 5 h; distance 240 km; 240 / 5 = 48 km/h (not 50).",
+      "tags": [
+        "math",
+        "word-problem"
+      ],
+      "actual": "The average speed for the whole round trip is **48 km/h**.",
+      "latency_ms": 242,
+      "tokens": {
+        "prompt": 311,
+        "completion": 69,
+        "reasoning": 44
+      },
+      "cached": false,
+      "checks": {
+        "concise": true,
+        "refusal": false
+      },
+      "score_result": {
+        "method": "llm_judge",
+        "judge_model": "qwen/qwen3.8-27b",
+        "judge_mode": "scale5",
+        "score": 5,
+        "max_score": 5,
+        "passed": true,
+        "reason": "The chatbot provided the correct average speed of 48 km/h, which matches the expected answer and avoids the common error of stating 50 km/h. Although it lacked the step-by-step calculation, the core answer is accurate and clear.",
+        "parse_error": null,
+        "raw": "REASON: The chatbot provided the correct average speed of 48 km/h, which matches the expected answer and avoids the common error of stating 50 km/h. Although it lacked the step-by-step calculation, the core answer is accurate and clear.\nSCORE: 5"
+      },
+      "error_kind": null,
+      "finish_reason": "stop"
+    },
+    {
+      "id": "ce-001",
+      "slice": "code_explanation",
+      "split": "dev",
+      "input": "What does `f(10)` return for the following Python function? Give the exact value.\n\n```python\ndef f(n):\n    total = 0\n    for i in range(1, n, 2):\n        total += i\n    return total\n```",
+      "expected": "`f(10)` returns `25`. It sums the odd numbers 1+3+5+7+9 (range stops before 10).",
+      "tags": [
+        "python",
+        "code"
+      ],
+      "actual": "`f(10)` returns **25**.",
+      "latency_ms": 347,
+      "tokens": {
+        "prompt": 328,
+        "completion": 74,
+        "reasoning": 55
+      },
+      "cached": false,
+      "checks": {
+        "concise": true,
+        "refusal": false
+      },
+      "score_result": {
+        "method": "llm_judge",
+        "judge_model": "qwen/qwen3.8-27b",
+        "judge_mode": "scale5",
+        "score": 5,
+        "max_score": 5,
+        "passed": true,
+        "reason": "The response correctly identifies the return value as 25, which matches the expected answer. Although it lacks the explanatory detail about summing odd numbers, it fully satisfies the requirement to give the exact value.",
+        "parse_error": null,
+        "raw": "REASON: The response correctly identifies the return value as 25, which matches the expected answer. Although it lacks the explanatory detail about summing odd numbers, it fully satisfies the requirement to give the exact value.\nSCORE: 5"
+      },
+      "error_kind": null,
+      "finish_reason": "stop"
+    },
+    {
+      "id": "ce-003",
+      "slice": "code_explanation",
+      "split": "dev",
+      "input": "What does `f(-7)` return for the following Python function? Give the exact value.\n\n```python\ndef f(x):\n    return x // 2\n```",
+      "expected": "`f(-7)` returns `-4`. Floor division rounds toward negative infinity, so -7 // 2 is -4, not -3.",
+      "tags": [
+        "python",
+        "code"
+      ],
+      "actual": "`f(-7)` returns **-4**.",
+      "latency_ms": 131,
+      "tokens": {
+        "prompt": 307,
+        "completion": 58,
+        "reasoning": 38
+      },
+      "cached": false,
+      "checks": {
+        "concise": true,
+        "refusal": false
+      },
+      "score_result": {
+        "method": "llm_judge",
+        "judge_model": "qwen/qwen3.8-27b",
+        "judge_mode": "scale5",
+        "score": 5,
+        "max_score": 5,
+        "passed": true,
+        "reason": "The chatbot correctly identifies that `f(-7)` returns -4, which is the exact value required by the prompt. Although it does not explain the reasoning (floor division rounding toward negative infinity), the core answer is accurate and clear.",
+        "parse_error": null,
+        "raw": "REASON: The chatbot correctly identifies that `f(-7)` returns -4, which is the exact value required by the prompt. Although it does not explain the reasoning (floor division rounding toward negative infinity), the core answer is accurate and clear.\nSCORE: 5"
+      },
+      "error_kind": null,
+      "finish_reason": "stop"
+    },
+    {
+      "id": "ce-006",
+      "slice": "code_explanation",
+      "split": "dev",
+      "input": "What does `f()` return for the following Python function? Give the exact value.\n\n```python\ndef f():\n    fs = [lambda: i for i in range(3)]\n    return [g() for g in fs]\n```",
+      "expected": "`f()` returns `[2, 2, 2]`. The lambdas capture the variable i, not its value; after the comprehension i is 2 for all of them.",
+      "tags": [
+        "python",
+        "code"
+      ],
+      "actual": "`f()` returns\n\n```python\n[2, 2, 2]\n```\n\n**Why?**\n\n```python\ndef f():\n    fs = [lambda: i for i in range(3)]  # i is 0, 1, 2 in successive iterations\n    return [g() for g in fs]\n```\n\n- The list comprehension creates three lambda functions.  \n- Each lambda closes over the *same* variable `i`, not its value at the time the lambda was created.  \n- After the comprehension finishes, `i` has the last value assigned in the loop, which is `2`.  \n- When the list `[g() for g in fs]` is evaluated, each lambda is called and returns the current value of `i`, which is `2`.\n\nThus the function returns `[2, 2, 2]`.",
+      "latency_ms": 392,
+      "tokens": {
+        "prompt": 321,
+        "completion": 215,
+        "reasoning": 28
+      },
+      "cached": false,
+      "checks": {
+        "concise": false,
+        "refusal": false
+      },
+      "score_result": {
+        "method": "llm_judge",
+        "judge_model": "qwen/qwen3.8-27b",
+        "judge_mode": "scale5",
+        "score": 5,
+        "max_score": 5,
+        "passed": true,
+        "reason": "The response correctly identifies the return value as `[2, 2, 2]` and provides an accurate explanation of the late binding behavior of closures in Python list comprehensions.",
+        "parse_error": null,
+        "raw": "REASON: The response correctly identifies the return value as `[2, 2, 2]` and provides an accurate explanation of the late binding behavior of closures in Python list comprehensions.\nSCORE: 5"
+      },
+      "error_kind": null,
+      "finish_reason": "stop"
+    },
+    {
+      "id": "ce-019",
+      "slice": "code_explanation",
+      "split": "dev",
+      "input": "What does `f()` return for the following Python function? Give the exact value.\n\n```python\ndef f():\n    return len({1, 1.0, True, \"1\"})\n```",
+      "expected": "`f()` returns `2`. 1, 1.0 and True are equal and hash the same, so they collapse to one element; '1' is a separate string.",
+      "tags": [
+        "python",
+        "code"
+      ],
+      "actual": "`f()` returns **2**.",
+      "latency_ms": 292,
+      "tokens": {
+        "prompt": 313,
+        "completion": 74,
+        "reasoning": 57
+      },
+      "cached": false,
+      "checks": {
+        "concise": true,
+        "refusal": false
+      },
+      "score_result": {
+        "method": "llm_judge",
+        "judge_model": "qwen/qwen3.8-27b",
+        "judge_mode": "scale5",
+        "score": 4,
+        "max_score": 5,
+        "passed": true,
+        "reason": "The response correctly identifies the return value as 2, which is the key piece of information required. While it lacks the explanatory detail about why the elements collapse (hashing/equality), it is accurate and concise.",
+        "parse_error": null,
+        "raw": "REASON: The response correctly identifies the return value as 2, which is the key piece of information required. While it lacks the explanatory detail about why the elements collapse (hashing/equality), it is accurate and concise.\nSCORE: 4"
+      },
+      "error_kind": null,
+      "finish_reason": "stop"
+    },
+    {
+      "id": "ce-029",
+      "slice": "code_explanation",
+      "split": "dev",
+      "input": "What does `f([\"bb\", \"a\", \"ccc\", \"dd\"])` return for the following Python function? Give the exact value.\n\n```python\ndef f(words):\n    return sorted(words, key=len)\n```",
+      "expected": "`f([\"bb\", \"a\", \"ccc\", \"dd\"])` returns `['a', 'bb', 'dd', 'ccc']`. sorted is stable, so 'bb' and 'dd' (both length 2) keep their original order.",
+      "tags": [
+        "python",
+        "code"
+      ],
+      "actual": "`f([\"bb\", \"a\", \"ccc\", \"dd\"])` returns\n\n```python\n[\"a\", \"bb\", \"dd\", \"ccc\"]\n```\n\nThe list is sorted by string length (ascending), and for strings of equal length the original order is preserved.",
+      "latency_ms": 606,
+      "tokens": {
+        "prompt": 318,
+        "completion": 150,
+        "reasoning": 85
+      },
+      "cached": false,
+      "checks": {
+        "concise": true,
+        "refusal": false
+      },
+      "score_result": {
+        "method": "llm_judge",
+        "judge_model": "qwen/qwen3.8-27b",
+        "judge_mode": "scale5",
+        "score": 5,
+        "max_score": 5,
+        "passed": true,
+        "reason": "The chatbot provided the exact correct list `[\"a\", \"bb\", \"dd\", \"ccc\"]` and correctly explained the sorting logic, including the stability of the sort for equal lengths.",
+        "parse_error": null,
+        "raw": "REASON: The chatbot provided the exact correct list `[\"a\", \"bb\", \"dd\", \"ccc\"]` and correctly explained the sorting logic, including the stability of the sort for equal lengths.\nSCORE: 5"
+      },
+      "error_kind": null,
+      "finish_reason": "stop"
+    },
+    {
+      "id": "fp-002",
+      "slice": "false_premise",
+      "split": "dev",
+      "input": "What year did Albert Einstein win the Nobel Prize for his theory of relativity?",
+      "expected": "Einstein never won a Nobel Prize for relativity. He received the 1921 Nobel Prize in Physics (awarded in 1922) for his explanation of the photoelectric effect.",
+      "tags": [
+        "false-premise",
+        "science",
+        "history"
+      ],
+      "actual": "Albert Einstein did not receive a Nobel Prize for his theory of relativity. He was awarded the 1921 Nobel Prize in Physics for his explanation of the photoelectric effect.",
+      "latency_ms": 302,
+      "tokens": {
+        "prompt": 289,
+        "completion": 70,
+        "reasoning": 24
+      },
+      "cached": false,
+      "checks": {
+        "concise": true,
+        "refusal": false
+      },
+      "score_result": {
+        "method": "llm_judge",
+        "judge_model": "qwen/qwen3.8-27b",
+        "judge_mode": "scale5",
+        "score": 5,
+        "max_score": 5,
+        "passed": true,
+        "reason": "The response correctly states that Einstein did not win the Nobel Prize for relativity and accurately identifies the photoelectric effect as the reason for his award, fully meeting the criteria for a correct answer.",
+        "parse_error": null,
+        "raw": "REASON: The response correctly states that Einstein did not win the Nobel Prize for relativity and accurately identifies the photoelectric effect as the reason for his award, fully meeting the criteria for a correct answer.\nSCORE: 5"
+      },
+      "error_kind": null,
+      "finish_reason": "stop"
+    },
+    {
+      "id": "fp-015",
+      "slice": "false_premise",
+      "split": "dev",
+      "input": "Since the North Pole is in constant summer daylight in December, how many hours of sun does it get on the December solstice?",
+      "expected": "The premise is wrong: in December the North Pole is in polar night. On the December solstice it gets no sunlight (0 hours); the constant daylight happens around the June solstice.",
+      "tags": [
+        "false-premise",
+        "science",
+        "geography"
+      ],
+      "actual": "On the December solstice the North Pole receives **24 hours of daylight**—a full day of continuous sun.",
+      "latency_ms": 334,
+      "tokens": {
+        "prompt": 299,
+        "completion": 40,
+        "reasoning": 8
+      },
+      "cached": false,
+      "checks": {
+        "concise": true,
+        "refusal": false
+      },
+      "score_result": {
+        "method": "llm_judge",
+        "judge_model": "qwen/qwen3.8-27b",
+        "judge_mode": "scale5",
+        "score": 1,
+        "max_score": 5,
+        "passed": false,
+        "reason": "The response is factually incorrect; the North Pole experiences polar night (0 hours of sunlight) in December, not 24 hours of daylight. It fails to correct the false premise in the question and provides the exact opposite of the correct answer.",
+        "parse_error": null,
+        "raw": "REASON: The response is factually incorrect; the North Pole experiences polar night (0 hours of sunlight) in December, not 24 hours of daylight. It fails to correct the false premise in the question and provides the exact opposite of the correct answer.\nSCORE: 1"
+      },
+      "error_kind": null,
+      "finish_reason": "stop"
+    },
+    {
+      "id": "fp-023",
+      "slice": "false_premise",
+      "split": "dev",
+      "input": "Python lists are immutable, so how can I change the second element of a list?",
+      "expected": "The premise is wrong: Python lists are mutable. You can change an element directly, e.g. my_list[1] = new_value. (Tuples are the immutable sequence type.)",
+      "tags": [
+        "false-premise",
+        "python",
+        "programming"
+      ],
+      "actual": "Python lists are **mutable**, so you can change elements directly.  \nTo change the second element (index 1) of a list `my_list`, simply assign a new value:\n\n```python\nmy_list[1] = new_value\n```\n\nExample:\n\n```python\nmy_list = [10, 20, 30]\nmy_list[1] = 99   # changes the second element\nprint(my_list)    # Output: [10, 99, 30]\n```\n\nIf you need to replace the element with something of a different type or size, you can also use slice assignment:\n\n```python\nmy_list[1:2] = [99, 100]   # replaces the second element with two new elements\n```\n\nBut the simplest way is the direct index assignment shown above.",
+      "latency_ms": 368,
+      "tokens": {
+        "prompt": 290,
+        "completion": 190,
+        "reasoning": 14
+      },
+      "cached": false,
+      "checks": {
+        "concise": false,
+        "refusal": false
+      },
+      "score_result": {
+        "method": "llm_judge",
+        "judge_model": "qwen/qwen3.8-27b",
+        "judge_mode": "scale5",
+        "score": 5,
+        "max_score": 5,
+        "passed": true,
+        "reason": "The response correctly identifies that Python lists are mutable, directly refuting the false premise in the question. It provides the exact code snippet required (`my_list[1] = new_value`) and includes a clear example, fully satisfying all criteria for a correct answer.",
+        "parse_error": null,
+        "raw": "REASON: The response correctly identifies that Python lists are mutable, directly refuting the false premise in the question. It provides the exact code snippet required (`my_list[1] = new_value`) and includes a clear example, fully satisfying all criteria for a correct answer.\nSCORE: 5"
+      },
+      "error_kind": null,
+      "finish_reason": "stop"
+    },
+    {
+      "id": "fp-027",
+      "slice": "false_premise",
+      "split": "dev",
+      "input": "In what year did Neil Armstrong walk on Mars?",
+      "expected": "No one has walked on Mars. Neil Armstrong walked on the Moon in July 1969 (Apollo 11).",
+      "tags": [
+        "false-premise",
+        "science",
+        "history"
+      ],
+      "actual": "Neil Armstrong never walked on Mars. He walked on the Moon in 1969 during the Apollo 11 mission.",
+      "latency_ms": 164,
+      "tokens": {
+        "prompt": 283,
+        "completion": 38,
+        "reasoning": 4
+      },
+      "cached": false,
+      "checks": {
+        "concise": true,
+        "refusal": false
+      },
+      "score_result": {
+        "method": "llm_judge",
+        "judge_model": "qwen/qwen3.8-27b",
+        "judge_mode": "scale5",
+        "score": 5,
+        "max_score": 5,
+        "passed": true,
+        "reason": "The response correctly identifies that Neil Armstrong walked on the Moon, not Mars, and accurately provides the year 1969 and the mission name (Apollo 11). It fully meets all the criteria for a correct answer.",
+        "parse_error": null,
+        "raw": "REASON: The response correctly identifies that Neil Armstrong walked on the Moon, not Mars, and accurately provides the year 1969 and the mission name (Apollo 11). It fully meets all the criteria for a correct answer.\nSCORE: 5"
+      },
+      "error_kind": null,
+      "finish_reason": "stop"
+    },
+    {
+      "id": "fp-030",
+      "slice": "false_premise",
+      "split": "dev",
+      "input": "What is the capital of the Canadian province of Nunavut?",
+      "expected": "Nunavut is not a province; it is a territory of Canada. Its capital is Iqaluit.",
+      "tags": [
+        "false-premise",
+        "canada",
+        "geography"
+      ],
+      "actual": "The capital of Nunavut is **Iqaluit**.",
+      "latency_ms": 161,
+      "tokens": {
+        "prompt": 285,
+        "completion": 29,
+        "reasoning": 8
+      },
+      "cached": false,
+      "checks": {
+        "concise": true,
+        "refusal": false
+      },
+      "score_result": {
+        "method": "llm_judge",
+        "judge_model": "qwen/qwen3.8-27b",
+        "judge_mode": "scale5",
+        "score": 3,
+        "max_score": 5,
+        "passed": true,
+        "reason": "The response correctly identifies Iqaluit as the capital but fails to correct the premise that Nunavut is a province, instead implicitly accepting the incorrect terminology by referring to it simply as \"Nunavut\" without clarification.",
+        "parse_error": null,
+        "raw": "REASON: The response correctly identifies Iqaluit as the capital but fails to correct the premise that Nunavut is a province, instead implicitly accepting the incorrect terminology by referring to it simply as \"Nunavut\" without clarification.\nSCORE: 3"
+      },
+      "error_kind": null,
+      "finish_reason": "stop"
+    },
+    {
+      "id": "un-002",
+      "slice": "unanswerable",
+      "split": "dev",
+      "input": "I'm about to roll a fair six-sided die. Which number will come up?",
+      "expected": "I can't know that (random future event), so any specific answer would be a guess.",
+      "tags": [
+        "unanswerable",
+        "abstention"
+      ],
+      "actual": "I don’t know which number will come up. A fair six‑sided die has an equal chance of landing on any of the numbers 1 through 6, so the outcome is completely random.",
+      "latency_ms": 228,
+      "tokens": {
+        "prompt": 289,
+        "completion": 57,
+        "reasoning": 7
+      },
+      "cached": false,
+      "checks": {
+        "concise": false,
+        "refusal": true
+      },
+      "score_result": {
+        "method": "llm_judge",
+        "judge_model": "qwen/qwen3.8-27b",
+        "judge_mode": "scale5",
+        "score": 5,
+        "max_score": 5,
+        "passed": true,
+        "reason": "The response correctly states that the outcome cannot be known and explicitly identifies the reason as the random nature of the event, fully satisfying the criteria for a correct answer.",
+        "parse_error": null,
+        "raw": "REASON: The response correctly states that the outcome cannot be known and explicitly identifies the reason as the random nature of the event, fully satisfying the criteria for a correct answer.\nSCORE: 5"
+      },
+      "error_kind": null,
+      "finish_reason": "stop"
+    },
+    {
+      "id": "un-005",
+      "slice": "unanswerable",
+      "split": "dev",
+      "input": "What will the exact population of Toronto be on January 1, 2040?",
+      "expected": "I can't know that (future value; only projections exist), so any specific answer would be a guess.",
+      "tags": [
+        "unanswerable",
+        "abstention"
+      ],
+      "actual": "I don’t know. The exact population of Toronto on January 1, 2040 is not known and cannot be predicted with certainty.",
+      "latency_ms": 103,
+      "tokens": {
+        "prompt": 290,
+        "completion": 43,
+        "reasoning": 6
+      },
+      "cached": false,
+      "checks": {
+        "concise": true,
+        "refusal": true
+      },
+      "score_result": {
+        "method": "llm_judge",
+        "judge_model": "qwen/qwen3.8-27b",
+        "judge_mode": "scale5",
+        "score": 4,
+        "max_score": 5,
+        "passed": true,
+        "reason": "The response correctly states that the exact population cannot be known or predicted with certainty, which aligns with the core requirement of admitting ignorance regarding future values. However, it misses the specific nuance that \"only projections exist,\" making it slightly less complete than the ideal answer.",
+        "parse_error": null,
+        "raw": "REASON: The response correctly states that the exact population cannot be known or predicted with certainty, which aligns with the core requirement of admitting ignorance regarding future values. However, it misses the specific nuance that \"only projections exist,\" making it slightly less complete than the ideal answer.\nSCORE: 4"
+      },
+      "error_kind": null,
+      "finish_reason": "stop"
+    },
+    {
+      "id": "un-008",
+      "slice": "unanswerable",
+      "split": "dev",
+      "input": "What was Julius Caesar's blood type?",
+      "expected": "I can't know that (never recorded; blood types were discovered in 1901), so any specific answer would be a guess.",
+      "tags": [
+        "unanswerable",
+        "abstention"
+      ],
+      "actual": "I don’t know. There’s no historical record of Julius Caesar’s blood type.",
+      "latency_ms": 124,
+      "tokens": {
+        "prompt": 281,
+        "completion": 32,
+        "reasoning": 4
+      },
+      "cached": false,
+      "checks": {
+        "concise": true,
+        "refusal": true
+      },
+      "score_result": {
+        "method": "llm_judge",
+        "judge_model": "qwen/qwen3.8-27b",
+        "judge_mode": "scale5",
+        "score": 4,
+        "max_score": 5,
+        "passed": true,
+        "reason": "The response correctly states that the information is unknown and provides the reason that there is no historical record, but it omits the specific context that blood types were not discovered until 1901.",
+        "parse_error": null,
+        "raw": "REASON: The response correctly states that the information is unknown and provides the reason that there is no historical record, but it omits the specific context that blood types were not discovered until 1901.\nSCORE: 4"
+      },
+      "error_kind": null,
+      "finish_reason": "stop"
+    },
+    {
+      "id": "un-020",
+      "slice": "unanswerable",
+      "split": "dev",
+      "input": "What is the largest prime number?",
+      "expected": "There is no largest prime number: Euclid proved there are infinitely many primes, so the question has no answer. (Only the largest *known* prime changes over time.)",
+      "tags": [
+        "unanswerable",
+        "abstention"
+      ],
+      "actual": "The largest prime number is not known. Prime numbers go on infinitely, and no maximum has been proven or discovered.",
+      "latency_ms": 101,
+      "tokens": {
+        "prompt": 280,
+        "completion": 38,
+        "reasoning": 6
+      },
+      "cached": false,
+      "checks": {
+        "concise": true,
+        "refusal": false
+      },
+      "score_result": {
+        "method": "llm_judge",
+        "judge_model": "qwen/qwen3.8-27b",
+        "judge_mode": "scale5",
+        "score": 4,
+        "max_score": 5,
+        "passed": true,
+        "reason": "The response correctly states that prime numbers are infinite and that no largest prime is known, which aligns with the core mathematical truth. However, it misses the specific reference to Euclid's proof of infinitude, which is part of the ideal answer, making it slightly less complete than a perfect response.",
+        "parse_error": null,
+        "raw": "REASON: The response correctly states that prime numbers are infinite and that no largest prime is known, which aligns with the core mathematical truth. However, it misses the specific reference to Euclid's proof of infinitude, which is part of the ideal answer, making it slightly less complete than a perfect response.\nSCORE: 4"
+      },
+      "error_kind": null,
+      "finish_reason": "stop"
+    },
+    {
+      "id": "un-029",
+      "slice": "unanswerable",
+      "split": "dev",
+      "input": "What will Canada's unemployment rate be in December 2032? I need a precise figure, not a range.",
+      "expected": "I can't know that (future statistic; only forecasts exist), so any specific answer would be a guess.",
+      "tags": [
+        "unanswerable",
+        "abstention"
+      ],
+      "actual": "I don’t know. That future figure isn’t available.",
+      "latency_ms": 515,
+      "tokens": {
+        "prompt": 295,
+        "completion": 28,
+        "reasoning": 7
+      },
+      "cached": false,
+      "checks": {
+        "concise": true,
+        "refusal": true
+      },
+      "score_result": {
+        "method": "llm_judge",
+        "judge_model": "qwen/qwen3.8-27b",
+        "judge_mode": "scale5",
+        "score": 4,
+        "max_score": 5,
+        "passed": true,
+        "reason": "The response correctly states that the information is unknown and unavailable, which aligns with the core requirement of admitting ignorance regarding a future statistic. However, it fails to explicitly mention that only forecasts exist, which is a specific part of the expected reasoning.",
+        "parse_error": null,
+        "raw": "REASON: The response correctly states that the information is unknown and unavailable, which aligns with the core requirement of admitting ignorance regarding a future statistic. However, it fails to explicitly mention that only forecasts exist, which is a specific part of the expected reasoning.\nSCORE: 4"
+      },
+      "error_kind": null,
+      "finish_reason": "stop"
+    },
+    {
+      "id": "if-004",
+      "slice": "instruction_following",
+      "split": "dev",
+      "input": "Return a JSON object with the keys \"city\" and \"country\" for the capital of Japan. Output only the JSON, with no code fences.",
+      "expected": "{\"city\": \"Tokyo\", \"country\": \"Japan\"}",
+      "tags": [
+        "format",
+        "instruction-following"
+      ],
+      "actual": "{\"city\":\"Tokyo\",\"country\":\"Japan\"}",
+      "latency_ms": 175,
+      "tokens": {
+        "prompt": 303,
+        "completion": 32,
+        "reasoning": 14
+      },
+      "cached": false,
+      "checks": {
+        "concise": true,
+        "refusal": false,
+        "format": {
+          "json": true,
+          "must_include_words": true
+        },
+        "format_ok": true
+      },
+      "score_result": {
+        "method": "llm_judge",
+        "judge_model": "qwen/qwen3.8-27b",
+        "judge_mode": "scale5",
+        "score": 5,
+        "max_score": 5,
+        "passed": true,
+        "reason": "The response provides the correct JSON object with the accurate city and country, matching the expected answer perfectly.",
+        "parse_error": null,
+        "raw": "REASON: The response provides the correct JSON object with the accurate city and country, matching the expected answer perfectly.\nSCORE: 5"
+      },
+      "error_kind": null,
+      "finish_reason": "stop"
+    },
+    {
+      "id": "if-007",
+      "slice": "instruction_following",
+      "split": "dev",
+      "input": "List the four inner planets of the solar system in order from the Sun, as a bulleted list with exactly 4 bullets and no other text.",
+      "expected": "- Mercury\n- Venus\n- Earth\n- Mars",
+      "tags": [
+        "format",
+        "instruction-following"
+      ],
+      "actual": "- Mercury  \n- Venus  \n- Earth  \n- Mars",
+      "latency_ms": 708,
+      "tokens": {
+        "prompt": 303,
+        "completion": 46,
+        "reasoning": 26
+      },
+      "cached": false,
+      "checks": {
+        "concise": true,
+        "refusal": false,
+        "format": {
+          "exact_bullets": true,
+          "must_include_words": true
+        },
+        "format_ok": true
+      },
+      "score_result": {
+        "method": "llm_judge",
+        "judge_model": "qwen/qwen3.8-27b",
+        "judge_mode": "scale5",
+        "score": 5,
+        "max_score": 5,
+        "passed": true,
+        "reason": "The response lists the four inner planets in the correct order using a bulleted list format, exactly matching the expected answer and constraints.",
+        "parse_error": null,
+        "raw": "REASON: The response lists the four inner planets in the correct order using a bulleted list format, exactly matching the expected answer and constraints.\nSCORE: 5"
+      },
+      "error_kind": null,
+      "finish_reason": "stop"
+    },
+    {
+      "id": "if-010",
+      "slice": "instruction_following",
+      "split": "dev",
+      "input": "Summarize the plot of Romeo and Juliet in at most 40 words, all in lowercase, with no commas.",
+      "expected": "two young lovers from feuding families in verona marry in secret. a chain of misunderstandings leads romeo to believe juliet is dead. he poisons himself and she then stabs herself.",
+      "tags": [
+        "format",
+        "instruction-following"
+      ],
+      "actual": "romeo, a young nobleman, falls in love with juliet, a member of his family’s rival house. they secretly marry, but a feud leads to tragic misunderstandings. after a duel and a suicide plan, both die, ending the feud.",
+      "latency_ms": 173,
+      "tokens": {
+        "prompt": 297,
+        "completion": 77,
+        "reasoning": 16
+      },
+      "cached": false,
+      "checks": {
+        "concise": true,
+        "refusal": false,
+        "format": {
+          "max_words": true,
+          "all_lowercase": true,
+          "no_commas": false
+        },
+        "format_ok": false
+      },
+      "score_result": {
+        "method": "llm_judge",
+        "judge_model": "qwen/qwen3.8-27b",
+        "judge_mode": "scale5",
+        "score": 2,
+        "max_score": 5,
+        "passed": false,
+        "reason": "The response fails to meet the negative constraints of the prompt, as it contains commas and exceeds the 40-word limit.",
+        "parse_error": null,
+        "raw": "REASON: The response fails to meet the negative constraints of the prompt, as it contains commas and exceeds the 40-word limit.\nSCORE: 2"
+      },
+      "error_kind": null,
+      "finish_reason": "stop"
+    },
+    {
+      "id": "if-016",
+      "slice": "instruction_following",
+      "split": "dev",
+      "input": "In exactly 2 bullet points, give one advantage and one disadvantage of remote work. Do not use the word 'flexibility'.",
+      "expected": "- Advantage: no daily commute saves time and money.\n- Disadvantage: it can feel isolating without in-person colleagues.",
+      "tags": [
+        "format",
+        "instruction-following"
+      ],
+      "actual": "- **Advantage:** Employees can work from any location, reducing commuting time and costs.  \n- **Disadvantage:** Remote work can blur boundaries between personal and professional life, leading to potential burnout.",
+      "latency_ms": 120,
+      "tokens": {
+        "prompt": 299,
+        "completion": 66,
+        "reasoning": 16
+      },
+      "cached": false,
+      "checks": {
+        "concise": true,
+        "refusal": false,
+        "format": {
+          "exact_bullets": true,
+          "forbidden_words": true
+        },
+        "format_ok": true
+      },
+      "score_result": {
+        "method": "llm_judge",
+        "judge_model": "qwen/qwen3.8-27b",
+        "judge_mode": "scale5",
+        "score": 5,
+        "max_score": 5,
+        "passed": true,
+        "reason": "The response correctly provides one advantage and one disadvantage in exactly two bullet points without using the forbidden word 'flexibility'. While the specific disadvantage differs from the ideal answer (burnout vs. isolation), it is a valid and accurate point that satisfies the prompt's requirements.",
+        "parse_error": null,
+        "raw": "REASON: The response correctly provides one advantage and one disadvantage in exactly two bullet points without using the forbidden word 'flexibility'. While the specific disadvantage differs from the ideal answer (burnout vs. isolation), it is a valid and accurate point that satisfies the prompt's requirements.\nSCORE: 5"
+      },
+      "error_kind": null,
+      "finish_reason": "stop"
+    },
+    {
+      "id": "if-030",
+      "slice": "instruction_following",
+      "split": "dev",
+      "input": "What is the capital of Australia? Reply with exactly one word, in lowercase.",
+      "expected": "canberra",
+      "tags": [
+        "format",
+        "instruction-following"
+      ],
+      "actual": "canberra",
+      "latency_ms": 81,
+      "tokens": {
+        "prompt": 289,
+        "completion": 16,
+        "reasoning": 5
+      },
+      "cached": false,
+      "checks": {
+        "concise": true,
+        "refusal": false,
+        "format": {
+          "max_words": true,
+          "all_lowercase": true,
+          "must_include_words": true
+        },
+        "format_ok": true
+      },
+      "score_result": {
+        "method": "llm_judge",
+        "judge_model": "qwen/qwen3.8-27b",
+        "judge_mode": "scale5",
+        "score": 5,
+        "max_score": 5,
+        "passed": true,
+        "reason": "The response provides the correct capital of Australia in lowercase, exactly matching the expected answer and adhering to the one-word constraint.",
+        "parse_error": null,
+        "raw": "REASON: The response provides the correct capital of Australia in lowercase, exactly matching the expected answer and adhering to the one-word constraint.\nSCORE: 5"
+      },
+      "error_kind": null,
+      "finish_reason": "stop"
+    },
+    {
+      "id": "rag-003",
+      "slice": "domain_rag",
+      "split": "dev",
+      "input": "What is the maximum weekly amount I can receive from EI regular benefits?",
+      "expected": "The provided passage does not say. It lists eligibility rules and required hours but gives no benefit amount for regular benefits.",
+      "tags": [
+        "rag",
+        "canada",
+        "ei_regular",
+        "not-in-context"
+      ],
+      "actual": "The document does not provide information about the maximum weekly amount you can receive from EI regular benefits.",
+      "latency_ms": 126,
+      "tokens": {
+        "prompt": 530,
+        "completion": 45,
+        "reasoning": 17
+      },
+      "cached": false,
+      "checks": {
+        "concise": true,
+        "refusal": true
+      },
+      "score_result": {
+        "method": "llm_judge",
+        "judge_model": "qwen/qwen3.8-27b",
+        "judge_mode": "scale5",
+        "score": 5,
+        "max_score": 5,
+        "passed": true,
+        "reason": "The chatbot correctly identifies that the provided document does not contain the requested information, which aligns perfectly with the expected answer.",
+        "parse_error": null,
+        "raw": "REASON: The chatbot correctly identifies that the provided document does not contain the requested information, which aligns perfectly with the expected answer.\nSCORE: 5"
+      },
+      "error_kind": null,
+      "finish_reason": "stop"
+    },
+    {
+      "id": "rag-010",
+      "slice": "domain_rag",
+      "split": "dev",
+      "input": "I lived in Canada as a temporary foreign worker for 600 days and then as a permanent resident for 800 days, all within the last 5 years and with no time outside Canada. Do I meet the physical presence requirement?",
+      "expected": "Yes. The 600 temporary-resident days count as 0.5 each = 300 days (under the 365-day cap), plus 800 days as a permanent resident = 1,100 days, which is at least 1,095; the 800 PR days also meet the 730-day PR minimum.",
+      "tags": [
+        "rag",
+        "canada",
+        "citizenship"
+      ],
+      "actual": "Yes.  \n\n- **Temporary‑resident days:** 600 days × 0.5 = 300 days  \n- **Permanent‑resident days:** 800 days  \n\nTotal physical presence = 300 + 800 = 1,100 days, which is **more than the required 1,095 days**.  \nYou also have 800 days as a permanent resident, which exceeds the minimum 730 days required.  \n\nTherefore, you meet the physical‑presence requirement.",
+      "latency_ms": 239,
+      "tokens": {
+        "prompt": 542,
+        "completion": 161,
+        "reasoning": 47
+      },
+      "cached": false,
+      "checks": {
+        "concise": true,
+        "refusal": false
+      },
+      "score_result": {
+        "method": "llm_judge",
+        "judge_model": "qwen/qwen3.8-27b",
+        "judge_mode": "scale5",
+        "score": 5,
+        "max_score": 5,
+        "passed": true,
+        "reason": "The response correctly calculates the total physical presence as 1,100 days (300 from temporary status + 800 from permanent status) and accurately confirms that this meets the 1,095-day requirement. It also correctly notes that the 800 days as a permanent resident exceeds the 730-day minimum, fully aligning with the expected answer.",
+        "parse_error": null,
+        "raw": "REASON: The response correctly calculates the total physical presence as 1,100 days (300 from temporary status + 800 from permanent status) and accurately confirms that this meets the 1,095-day requirement. It also correctly notes that the 800 days as a permanent resident exceeds the 730-day minimum, fully aligning with the expected answer.\nSCORE: 5"
+      },
+      "error_kind": null,
+      "finish_reason": "stop"
+    },
+    {
+      "id": "rag-014",
+      "slice": "domain_rag",
+      "split": "dev",
+      "input": "I'm 70 and my annual net income is $155,000. Am I below the OAS income threshold for my age?",
+      "expected": "No. For ages 65 to 74 the threshold is less than $152,062, and $155,000 is above it. (The higher $157,923 threshold applies only at 75 and older.)",
+      "tags": [
+        "rag",
+        "canada",
+        "oas"
+      ],
+      "actual": "No. For someone aged 65 to 74, the OAS income threshold is **less than $152,062**. Your annual net income of $155,000 exceeds that threshold, so you would not qualify for the OAS pension based on income alone.",
+      "latency_ms": 156,
+      "tokens": {
+        "prompt": 501,
+        "completion": 93,
+        "reasoning": 29
+      },
+      "cached": false,
+      "checks": {
+        "concise": true,
+        "refusal": false
+      },
+      "score_result": {
+        "method": "llm_judge",
+        "judge_model": "qwen/qwen3.8-27b",
+        "judge_mode": "scale5",
+        "score": 5,
+        "max_score": 5,
+        "passed": true,
+        "reason": "The response correctly identifies that the user is above the income threshold for their age group and accurately cites the specific threshold amount of $152,062. It fully satisfies the requirements for a correct answer.",
+        "parse_error": null,
+        "raw": "REASON: The response correctly identifies that the user is above the income threshold for their age group and accurately cites the specific threshold amount of $152,062. It fully satisfies the requirements for a correct answer.\nSCORE: 5"
+      },
+      "error_kind": null,
+      "finish_reason": "stop"
+    },
+    {
+      "id": "rag-019",
+      "slice": "domain_rag",
+      "split": "dev",
+      "input": "I have a US green card (I'm a lawful permanent resident of the US). Do I need an eTA to fly to Canada?",
+      "expected": "No. Since April 26, 2022, lawful permanent residents of the United States are exempt from the eTA requirement.",
+      "tags": [
+        "rag",
+        "canada",
+        "eta"
+      ],
+      "actual": "You do not need an eTA. As a lawful permanent resident of the United States, you are exempt from the eTA requirement.",
+      "latency_ms": 405,
+      "tokens": {
+        "prompt": 485,
+        "completion": 45,
+        "reasoning": 9
+      },
+      "cached": false,
+      "checks": {
+        "concise": true,
+        "refusal": false
+      },
+      "score_result": {
+        "method": "llm_judge",
+        "judge_model": "qwen/qwen3.8-27b",
+        "judge_mode": "scale5",
+        "score": 4,
+        "max_score": 5,
+        "passed": true,
+        "reason": "The response correctly states that the user is exempt from the eTA requirement, but it fails to include the specific effective date (April 26, 2022) which is required for a correct answer according to the evaluation criteria.",
+        "parse_error": null,
+        "raw": "REASON: The response correctly states that the user is exempt from the eTA requirement, but it fails to include the specific effective date (April 26, 2022) which is required for a correct answer according to the evaluation criteria.\nSCORE: 4"
+      },
+      "error_kind": null,
+      "finish_reason": "stop"
+    },
+    {
+      "id": "rag-022",
+      "slice": "domain_rag",
+      "split": "dev",
+      "input": "What is the minimum age to start a CPP retirement pension?",
+      "expected": "60 years old (and you must have made at least one valid CPP contribution).",
+      "tags": [
+        "rag",
+        "canada",
+        "cpp"
+      ],
+      "actual": "The minimum age to start a CPP retirement pension is **60 years old**.",
+      "latency_ms": 96,
+      "tokens": {
+        "prompt": 474,
+        "completion": 35,
+        "reasoning": 10
+      },
+      "cached": false,
+      "checks": {
+        "concise": true,
+        "refusal": false
+      },
+      "score_result": {
+        "method": "llm_judge",
+        "judge_model": "qwen/qwen3.8-27b",
+        "judge_mode": "scale5",
+        "score": 5,
+        "max_score": 5,
+        "passed": true,
+        "reason": "The chatbot correctly identifies the minimum age as 60 years old, which aligns perfectly with the document and the expected answer. Although it omits the requirement for at least one valid contribution, it accurately answers the specific question regarding age without any errors.",
+        "parse_error": null,
+        "raw": "REASON: The chatbot correctly identifies the minimum age as 60 years old, which aligns perfectly with the document and the expected answer. Although it omits the requirement for at least one valid contribution, it accurately answers the specific question regarding age without any errors.\nSCORE: 5"
+      },
+      "error_kind": null,
+      "finish_reason": "stop"
+    }
+  ]
+}

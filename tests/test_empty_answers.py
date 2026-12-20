@@ -37,8 +37,9 @@ import build_report  # noqa: E402
 REF, CAND = criteria.REFERENCE, criteria.CANDIDATE
 BIG, SMALL = "openai/gpt-oss-120b", "openai/gpt-oss-20b"
 
-# SHA-256 of criteria.py before this slice: no bar may change.
-CRITERIA_SHA256 = "265a8c006e69f51188758c65797dfc3384bd384b8ca4c8b0f97bf0afcb2986e9"
+# SHA-256 of criteria.py: no bar may change. Slice 14 changed the docstring and added HYPOTHESES
+# only; the bars themselves are pinned in tests/test_pilot_report.py.
+CRITERIA_SHA256 = "7a6f348f9d97a13d5c5f50b3b4e8f9fc37476ff49ea56f0d51e66cbd66df1ce5"
 
 
 def answered(actuals, passed=True, finish=None):

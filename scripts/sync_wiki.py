@@ -24,6 +24,12 @@ import sys
 import time
 from pathlib import Path
 
+sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
+from criteria import HYPOTHESES  # noqa: E402
+
+HYPOTHESES_NOTE = ("These put into words the bars committed in criteria.py before any run. "
+                   "The wording was added after the pilot; no bar changed.")
+
 SLICE_PAGE = re.compile(r"^Slice-(\d+)-[\w-]+\.md$")
 # Matches both "**Verdict:** PASS. ..." and "**Verdict: PASS** (...)".
 VERDICT = re.compile(r"\*\*Verdict:\s*(?:\*\*\s*)?([^.(\n*]+)")
@@ -135,6 +141,14 @@ def build(repo: str) -> dict[str, str]:
         "And can an LLM judge replace manual review? The project is being rebuilt to answer those "
         "questions one slice per pull request. Each slice page has what changed, its acceptance "
         "criteria and the independent verification report.",
+        "",
+        "The two hypotheses being tested:",
+        "",
+        HYPOTHESES[0],
+        "",
+        HYPOTHESES[1],
+        "",
+        HYPOTHESES_NOTE,
         "",
         f"**Progress:** {merged} of {len(rows)} slices merged.",
         "",

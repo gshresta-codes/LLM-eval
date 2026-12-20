@@ -1,8 +1,9 @@
 """Rebuild LLM_Evaluation_Report.docx from the files in this folder.
 
-usage: python report/build_report.py [--gate report/data/gate-dev.json] [--out LLM_Evaluation_Report.docx]
+usage: python report/build_report.py [--gate report/data/gate-dev.json] [--pilot runs/pilot]
+                                     [--out LLM_Evaluation_Report.docx]
 
-Steps: draw the five figures as SVG pages (charts.py), screenshot them to PNG with a headless
+Steps: draw the nine figures and three file excerpts as SVG pages (charts.py), screenshot them to PNG with a headless
 Chromium-based browser (Chrome, Chromium or Edge), lay out the document (layout.py) on top of
 the Word template in template/, and zip the result.
 
@@ -86,20 +87,21 @@ def package(src, out):
     return len(names)
 
 
-def build(gate, out, png_dir=None):
+def build(gate, out, png_dir=None, pilot=ROOT / "runs" / "pilot"):
     with tempfile.TemporaryDirectory() as tmp:
         tmp = Path(tmp)
         art = tmp / "artifact"
         art.mkdir()
         shutil.copy(gate, art / "dev.json")
-        subprocess.run([sys.executable, "-I", str(HERE / "charts.py"), str(art), str(tmp / "charts")],
+        subprocess.run([sys.executable, "-I", str(HERE / "charts.py"), str(art), str(tmp / "charts"),
+                        str(pilot)],
                        check=True, stdout=subprocess.DEVNULL)
         if png_dir is None:
             png_dir = tmp / "png"
             png_dir.mkdir()
             screenshot(find_browser(), tmp / "charts", png_dir)
         subprocess.run([sys.executable, "-I", str(HERE / "layout.py"), str(HERE / "template"), str(png_dir),
-                        str(tmp / "doc")], check=True, stdout=subprocess.DEVNULL)
+                        str(tmp / "doc"), str(pilot)], check=True, stdout=subprocess.DEVNULL)
         return package(tmp / "doc", out)
 
 
@@ -107,10 +109,12 @@ def main(argv=None):
     ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     ap.add_argument("--gate", type=Path, default=HERE / "data" / "gate-dev.json",
                     help="result file from the CI regression check (default: the 13 Dec 2026 run)")
+    ap.add_argument("--pilot", type=Path, default=ROOT / "runs" / "pilot",
+                    help="pilot experiment folder the pilot figures and text read (default: runs/pilot)")
     ap.add_argument("--out", type=Path, default=ROOT / "LLM_Evaluation_Report.docx")
     ap.add_argument("--png-dir", type=Path, help="use these figure PNGs instead of rendering them")
     args = ap.parse_args(argv)
-    parts = build(args.gate, args.out, args.png_dir)
+    parts = build(args.gate, args.out, args.png_dir, args.pilot)
     print(f"wrote {args.out} ({parts} parts)")
 
 

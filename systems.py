@@ -48,7 +48,8 @@ SYSTEMS: list[System] = [
 ABLATIONS: list[System] = [
     System("abl-temp0.7", "Temperature 0.7 (compare spread over 3 runs with temperature 0)",
            model="openai/gpt-oss-120b", overrides={"temperature": 0.7}),
-    System("abl-max256", "Max tokens 256: does truncation hurt explanation slices?",
+    System("abl-max256", "Max tokens 256, reasoning included: how often a tight cap cuts off or empties "
+                         "the answer, and which slices it hurts",
            model="openai/gpt-oss-120b", overrides={"max_tokens": 256}),
     System("abl-no-prompt", "System prompt removed: what does the prompt buy?",
            model="openai/gpt-oss-120b", prompt="none"),

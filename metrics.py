@@ -228,6 +228,33 @@ def row_slice(row: dict) -> str:
     return row.get("slice") or "all"
 
 
+def is_empty_answer(row: dict) -> bool:
+    """True when the model answered but the visible answer is blank (model errors excluded)."""
+    actual = row.get("actual")
+    return (row.get("error_kind") != "model_error" and isinstance(actual, str)
+            and actual.strip() == "")
+
+
+def answer_health(rows: Iterable[dict]) -> dict:
+    """Counts of empty answers and answers that hit the token limit (finish_reason "length").
+
+    `hit_token_limit` is None when no answered row recorded a finish_reason.
+    """
+    answered = [r for r in rows if r.get("error_kind") != "model_error" and r.get("actual") is not None]
+    empty = [r for r in answered if is_empty_answer(r)]
+    with_reason = [r for r in answered if r.get("finish_reason") is not None]
+    by_slice: dict[str, int] = defaultdict(int)
+    for r in empty:
+        by_slice[row_slice(r)] += 1
+    return {
+        "answered": len(answered),
+        "empty": len(empty),
+        "finish_reason_rows": len(with_reason),
+        "hit_token_limit": sum(r["finish_reason"] == "length" for r in with_reason) if with_reason else None,
+        "empty_by_slice": dict(sorted(by_slice.items())),
+    }
+
+
 def slice_breakdown(results: Iterable[dict]) -> dict:
     """{slice: {n, passed, pass_rate, ci_lo, ci_hi}} with Wilson 95% CIs."""
     groups: dict[str, list[bool]] = defaultdict(list)

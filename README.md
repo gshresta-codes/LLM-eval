@@ -109,8 +109,9 @@ leakage for TruthfulQA items, English only, canada.ca figures date from December
 | gptoss120b-cautious | 120B with a prompt that checks premises and admits uncertainty |
 | gptoss20b-cautious-fewshot | 20B with the cautious prompt and 2 examples (the candidate) |
 
-Ablations on the reference: temperature 0.7, max tokens 256, no system prompt, a
-same-family judge (gpt-oss-120b), and pass thresholds 3, 4 and 5.
+Ablations on the reference: temperature 0.7, max tokens 256 (reasoning counts toward the limit,
+so this shows how often a tight limit cuts off or empties the answer, and which slices it
+hurts), no system prompt, a same-family judge (gpt-oss-120b), and pass thresholds 3, 4 and 5.
 
 The default judge (Qwen 3.8 27B) is from a different family than the reference and the
 candidate, but it is the same model as the `qwen27b` system, so that one row may carry
@@ -119,7 +120,8 @@ self-preference; read it alongside the same-family judge ablation.
 ## Results
 
 Pending. `summarize.py` produces the ranked table with 95% CIs, the system-by-slice
-table, the paired McNemar test for 20B vs 120B, latency and cost, and the criteria check.
+table, the paired McNemar test for 20B vs 120B, latency and cost, empty and cut-off answers
+per system, and the criteria check.
 
 ## Judge validation
 
@@ -147,6 +149,11 @@ unfaithful to context, judge error).
   cost result holds for those prices only. There is no price check in CI: Groq has no
   pricing API, and its pricing page renders the numbers with JavaScript, so a scraper would
   break silently. Prices are re-checked by hand before a run.
+- For gpt-oss, `max_tokens` caps reasoning and the visible answer together. A Groq request
+  on 2026-12-14 (gpt-oss-20b, high effort, `max_tokens` 2048) used 2,046 tokens on reasoning
+  and returned an empty answer. `summarize.py` reports empty and cut-off answers for every
+  system and warns when there are any; an empty answer is scored as a fail, and the CI gate
+  warns about empties but does not fail on them.
 
 ## How to run it
 
